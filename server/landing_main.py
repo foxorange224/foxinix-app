@@ -323,6 +323,13 @@ async def serve(full_path: str):
     if f:
         return f
 
+    # W117 revertido: /chat ya no es la entrada de la app; redirige a /app
+    # (conserva la subruta para que los enlaces viejos no se rompan)
+    stripped = full_path.strip("/")
+    if stripped.startswith("chat"):
+        rest = stripped[len("chat"):]   # "" o "/user/1" etc.
+        return RedirectResponse(url="/app" + rest, status_code=301)
+
     # 2) Ruta SPA conocida, con o sin barra final y con subrutas:
     #    /app, /app/, /app/group/123 → app.html (nunca el index de landing)
     key = full_path.strip("/")
