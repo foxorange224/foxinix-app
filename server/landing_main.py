@@ -312,7 +312,7 @@ async def legal_terminos() -> FileResponse:
 
 
 @app.get("/{full_path:path}", response_model=None)
-async def serve(full_path: str):
+async def serve(full_path: str, request: Request):
     # 0) Legales con URL vieja → URL limpia (301)
     legacy = _LEGACY_LEGAL.get(full_path.strip("/"))
     if legacy:
@@ -323,12 +323,17 @@ async def serve(full_path: str):
     if f:
         return f
 
-    # W117 revertido: /chat ya no es la entrada de la app; redirige a /app
-    # (conserva la subruta para que los enlaces viejos no se rompan)
+    # W117 revertido: /chat ya no es la entrada de la app; redirige a /app.
+    # W118: solo el segmento exacto `chat` o sus subrutas (`chat/...`).
+    # Antes `startswith("chat")` también atrapaba /chatter, /chats y
+    # /chatmost, y los convertía en /appter, /apps y /appmost.
     stripped = full_path.strip("/")
-    if stripped.startswith("chat"):
+    if stripped == "chat" or stripped.startswith("chat/"):
         rest = stripped[len("chat"):]   # "" o "/user/1" etc.
-        return RedirectResponse(url="/app" + rest, status_code=301)
+        target = "/app" + rest
+        if request.url.query:
+            target += "?" + request.url.query
+        return RedirectResponse(url=target, status_code=301)
 
     # 2) Ruta SPA conocida, con o sin barra final y con subrutas:
     #    /app, /app/, /app/group/123 → app.html (nunca el index de landing)
