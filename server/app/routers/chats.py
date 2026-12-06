@@ -1215,6 +1215,7 @@ async def set_group_avatar(chat_id: int, file: UploadFile,
 @router.get("/{chat_id}/messages")
 def get_messages(
     chat_id: int,
+    around: int | None = None,
     before_seq: int | None = None,
     after_seq: int | None = None,
     limit: int = 50,
@@ -1222,7 +1223,32 @@ def get_messages(
 ) -> dict[str, Any]:
     _require_member(chat_id, user["id"])
     limit = max(1, min(limit, 100))
-    if after_seq is not None:
+    if around is not None:
+        # W119: ventana de contexto centrada en un mensaje (por id, no por
+        # seq). El cliente la usa para saltar a una cita que todavía no
+        # está cargada. Si el id no pertenece al chat → lista vacía (no
+        # filtra si el mensaje existe en otra conversación).
+        target = db.one(
+            "SELECT * FROM messages WHERE id = ? AND chat_id = ?",
+            (around, chat_id),
+        )
+        if not target:
+            return {"messages": []}
+        before_n = (limit - 1) // 2
+        after_n = limit - 1 - before_n
+        older = db.rows(
+            "SELECT * FROM messages WHERE chat_id = ? AND seq < ?"
+            " ORDER BY seq DESC LIMIT ?",
+            (chat_id, target["seq"], before_n),
+        )
+        older.reverse()
+        newer = db.rows(
+            "SELECT * FROM messages WHERE chat_id = ? AND seq > ?"
+            " ORDER BY seq ASC LIMIT ?",
+            (chat_id, target["seq"], after_n),
+        )
+        rows = older + [target] + newer
+    elif after_seq is not None:
         # W45: catch-up tras una reconexión de WebSocket. Devuelve en
         # orden ascendente, para que el cliente pueda pedir la página
         # siguiente con el último seq recibido.

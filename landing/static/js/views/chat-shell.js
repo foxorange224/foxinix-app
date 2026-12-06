@@ -1806,6 +1806,11 @@ export const ChatShell = {
     };
     const scrollToMsg = function (id) {
       const root = rootEl.value;
+      /* W119: un salto a una cita no debe quedar pegado al final. Si
+         `stick` sigue en true, el watcher de `rows` vuelve a bajar la
+         lista después de insertar los mensajes de contexto y deshace
+         el scrollIntoView. */
+      stick.value = false;
       const attempt = function (tries) {
         const el = root ? root.querySelector('.msg[data-mid="' + id + '"]') : null;
         if (el) {
@@ -1827,24 +1832,33 @@ export const ChatShell = {
       for (let i = 0; i < arr.length; i++) {
         if (arr[i].id === replyId) { found = true; break; }
       }
-      if (found) { scrollToMsg(replyId); return; }
-      /* Si no está cargado, intenta traerlo */
-      api('GET', '/chats/' + cid + '/messages?around=' + replyId + '&limit=1')
+      if (found) {
+        ensureRendered(cid, replyId);
+        Vue.nextTick(function () { scrollToMsg(replyId); });
+        return;
+      }
+      /* W119: si la cita no está cargada, pedir una ventana de contexto
+         alrededor del mensaje. Antes se pedía limit=1 y el server no
+         entendía `around`: devolvía el último mensaje y el salto fallaba
+         en silencio. */
+      api('GET', '/chats/' + cid + '/messages?around=' + replyId + '&limit=50')
         .then(function (r) {
           const msgs = r.messages || [];
-          if (msgs.length) {
-            /* Merge into store */
-            const existing = store.msgs[cid] || [];
-            const ids = new Set(existing.map(function (m) { return m.id; }));
-            for (let i = 0; i < msgs.length; i++) {
-              if (!ids.has(msgs[i].id)) existing.unshift(msgs[i]);
-            }
-            existing.sort(function (a, b) { return a.id - b.id; });
-            store.msgs[cid] = existing;
-            Vue.nextTick(function () { scrollToMsg(replyId); });
+          let hit = false;
+          for (let i = 0; i < msgs.length; i++) {
+            if (msgs[i].id === replyId) { hit = true; break; }
           }
+          if (!hit) {
+            toast('No se encontró el mensaje citado', 'err');
+            return;
+          }
+          mergeMessages(cid, msgs);
+          ensureRendered(cid, replyId);
+          Vue.nextTick(function () { scrollToMsg(replyId); });
         })
-        .catch(function () {});
+        .catch(function (e) {
+          toast((e && e.detail) || 'No se pudo abrir el mensaje citado', 'err');
+        });
     };
     /* W22: el salto deja su permalink en la URL (?m=<id>) al final de
        jumpResult; tryJump es el camino inverso (URL → scroll) para
