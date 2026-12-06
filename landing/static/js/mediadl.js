@@ -30,9 +30,6 @@ const blobs = new Map();          // ruta (sin query) → objectURL de la sesió
 const rawBlobs = new Map();       // objectURL → Blob (para decodificar sin fetch)
 const prefetching = {};           // ruta → XHR de caché en segundo plano
 const COMPAT_KEY = 'fm.mc.';      // W51: MIME → "1" si ya falló el original
-/* W53: clave propia para no confundir un Ogg/Opus original (que Mypal
-   puede no decodificar) con el Ogg/Vorbis de respaldo (que sí). */
-const OGG_FAIL_KEY = 'audio/ogg-vorbis';
 
 function pathKey(url) {
   /* W93: la clave es la RUTA sin query y SIN origen: los llamadores
@@ -61,12 +58,6 @@ function compatFlag(mime) {
    pedir directamente MP4/Ogg/WAV, sin repetir el error visible. */
 export function markMediaCompat(mime) {
   try { StorageAdapter.setItem(COMPAT_KEY + baseMime(mime), '1'); } catch (e) {}
-}
-
-/* W53: el Ogg/Vorbis de respaldo tampoco se pudo decodificar. La próxima
-   vez pedimos WAV PCM directamente (decodificador interno de Firefox). */
-export function markOggBroken() {
-  try { StorageAdapter.setItem(COMPAT_KEY + OGG_FAIL_KEY, '1'); } catch (e) {}
 }
 
 export function forgetCached(url) {
@@ -105,14 +96,14 @@ function canPlay(tag, type) {
   } catch (e) { return false; }
 }
 
-/* W53: Ogg Vorbis es el primer respaldo de audio en Mypal/XP. Se decodifica
-   dentro de Firefox (no usa WMF, ausente en XP) y pesa mucho menos que un
-   WAV. Si hasta Vorbis falla, WAV PCM es el último recurso garantizado. */
+/* W122: Ogg Vorbis es el primer respaldo de audio en Mypal/XP. Se prueba
+   SIEMPRE, aunque canPlayType devuelva '' (Mypal miente o cambia según la
+   versión): antes un flag persistente de "Ogg roto" hacía pedir WAV
+   directamente y, si el navegador no traía decodificador WAV
+   (media.wave.enabled=false), la nota de voz quedaba muda. La cadena de
+   respaldos (Ogg → WAV → MP3) la decide el evento error de cada elemento. */
 export function audioFallbackFmt() {
-  if (!compatFlag(OGG_FAIL_KEY) &&
-      (canPlay('AUDIO', 'audio/ogg; codecs="vorbis"') ||
-       canPlay('AUDIO', 'audio/ogg'))) return 'ogg';
-  return 'wav';
+  return 'ogg';
 }
 
 /* El server guarda los videos como WebM/VP9+Opus y las notas de voz
@@ -140,12 +131,11 @@ function needsCompat(el, mime) {
     } else if (m === 'audio/ogg') {
       if (!canPlay('AUDIO', 'audio/ogg; codecs="opus"') &&
           !canPlay('AUDIO', 'audio/ogg')) return audioFallbackFmt();
-    } else if (!canPlay('AUDIO', m)) {
-      /* MP3/AAC en Mypal dependen de WMF (no existe en XP). canPlayType
-         suele devolver '' para audio/mpeg; si miente, el evento error
-         de chat.js hace el mismo cambio. */
-      return audioFallbackFmt();
     }
+    /* W122: MP3/AAC ya NO se descartan por canPlayType. Mypal suele
+       devolver '' para audio/mpeg aunque el archivo sí se reproduzca en
+       otros equipos; el evento error es la única señal fiable y encadena
+       Ogg → WAV → MP3 sin repetir el mismo formato. */
   }
   return '';
 }
@@ -158,7 +148,7 @@ function addFmt(url, fmt) {
 /* URL que debe pedir el elemento. Exportada para el fallback por error
    de chat.js (algunos navegadores mienten en canPlayType). Con force=1
    se pide el derivado aunque canPlayType diga que sí: el <audio>/<video>
-   ya falló de verdad. forceFmt permite encadenar Ogg → WAV. */
+   ya falló de verdad. forceFmt permite encadenar Ogg → WAV → MP3. */
 export function compatUrl(url, mime, tag, force, forceFmt) {
   if (!url || url.indexOf('blob:') === 0) return url;
   /* W93: la API devuelve las URLs de media RELATIVAS (/media/…). El
@@ -189,7 +179,6 @@ function storeBlob(url, obj, raw) {
      compatible (MP4/Ogg/WAV) que sí funciona. */
   const mt = raw && raw.type ? baseMime(raw.type) : '';
   if (mt && compatFlag(mt)) return;
-  if (mt === 'audio/ogg' && compatFlag(OGG_FAIL_KEY)) return;
   blobs.set(pathKey(url), obj);
   rawBlobs.set(obj, raw);
   if (blobs.size > 200) {                    // poda: no guardamos media infinita en RAM
@@ -221,7 +210,6 @@ export function cachedUrl(url) {
   const raw = rawBlobs.get(obj);
   const mt = raw && raw.type ? baseMime(raw.type) : '';
   if (mt && compatFlag(mt)) return '';      // WebM ya falló: usar respaldo
-  if (mt === 'audio/ogg' && compatFlag(OGG_FAIL_KEY)) return '';
   return obj;
 }
 

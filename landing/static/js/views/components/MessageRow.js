@@ -11,9 +11,9 @@ import {
   sysText, t,
 } from '../../i18n.js';
 import {
-  audioFallbackFmt, cacheMedia, compatUrl, forgetCached, getBlob, markDlDone, markMediaCompat, markOggBroken,
+  cacheMedia, compatUrl, forgetCached, getBlob, markDlDone, markMediaCompat,
 } from '../../mediadl.js';
-import { store } from '../../store.js';
+import { store, toast } from '../../store.js';
 import {
   assetWithMedia, isGifFav, isGifMedia, isStkFav, queueNextVoice,
   toggleFavGif, toggleStickerAsset, toggleStkFav, voicePlayers,
@@ -224,27 +224,58 @@ export const MessageRow = {
       if (mt === 'audio/webm') return 'webm';
       return '';
     };
-    /* W51/W53: si el navegador no decodifica el original, cambia el src
-       al derivado compatible del server (MP4/Ogg/WAV), conserva la
-       descarga en segundo plano y deja la URL para la próxima apertura.
-       Audio: Ogg Vorbis primero y WAV PCM como último recurso. */
-    const compatFallback = function (el, tag, tries) {
+    /* W122: cadena de respaldos de audio. Se recuerda por ELEMENTO qué
+       formatos ya fallaron para no repetir el mismo ?fmt= en bucle; el
+       formato actual se marca antes de pedir el siguiente. Ogg va primero
+       aunque canPlayType diga que no, WAV después y MP3 al final (el
+       original puede ser MP3 y haberse descartado por canPlayType). */
+    const AUDIO_FALLBACKS = ['ogg', 'wav', 'mp3'];
+    const audioTried = function (el) {
+      if (!el.__audioTried) el.__audioTried = {};
+      return el.__audioTried;
+    };
+    const audioFail = function (el) {
+      if (!el || el.__audioFailShown) return;
+      el.__audioFailShown = true;
+      toast(t(props.row.ref.kind === 'voice'
+        ? 'No se pudo reproducir la nota de voz'
+        : 'No se pudo reproducir el audio'), 'err');
+    };
+    /* W51/W53/W122: si el navegador no decodifica el original, cambia el
+       src al derivado compatible del server, conserva la descarga en
+       segundo plano y deja la URL para la próxima apertura. Audio:
+       Ogg Vorbis → WAV PCM → MP3, sin banderas persistentes que salteen
+       formatos que este navegador sí podría reproducir. */
+    const compatFallback = function (el, tag) {
       const m = props.row.ref.media;
       if (!m || !m.url) return '';
-      const cur = tag === 'AUDIO' ? audioSrcFmt(el) : '';
-      let forceFmt = '';
       if (tag === 'AUDIO') {
-        if (cur === 'wav') return '';
-        if (cur === 'ogg' || tries > 0) forceFmt = 'wav';
-        else forceFmt = audioFallbackFmt();
+        const tried = audioTried(el);
+        const cur = audioSrcFmt(el);
+        if (cur) tried[cur] = true;
+        let fmt = '';
+        for (let i = 0; i < AUDIO_FALLBACKS.length; i++) {
+          if (!tried[AUDIO_FALLBACKS[i]]) {
+            fmt = AUDIO_FALLBACKS[i];
+            break;
+          }
+        }
+        if (!fmt) return '';
+        tried[fmt] = true;
+        const alt = compatUrl(m.url, m.mime, 'AUDIO', true, fmt);
+        if (!alt || alt.indexOf('fmt=') < 0) return '';
+        markMediaCompat(m.mime);
+        forgetCached(m.url);
+        el.__dlNoSwap = true;
+        cacheMedia(alt);
+        return alt;
       }
-      const alt = compatUrl(m.url, m.mime, tag, true, forceFmt);
+      const alt = compatUrl(m.url, m.mime, tag, true, '');
       /* W93: la comparación ya no puede ser `alt === m.url` (compatUrl
          prefixea CDN_BASE): un respaldo "sin fmt" significa que no hay
          derivado aplicable (p. ej. vídeo no-WebM) — no swap, para no
          entrar en bucle con el mismo archivo. */
       if (!alt || alt.indexOf('fmt=') < 0) return '';
-      if (tag === 'AUDIO' && cur === 'ogg') markOggBroken();
       markMediaCompat(m.mime);
       forgetCached(m.url);
       el.__dlNoSwap = true;
@@ -425,17 +456,13 @@ export const MessageRow = {
       if (getBlob(msrc)) { resolveDur(e.target); return; }
       try { e.target.currentTime = 1e6; } catch (err) {}
     };
-    /* W51/W53: el audio original no se pudo decodificar (Mypal 78 con
-       WebM/Opus o MP3/WMF). Se prueba Ogg Vorbis y, si también falla,
-       WAV PCM; no se muestra un error porque el reproductor sigue siendo
-       el mismo. */
-    let aErrTries = 0;
+    /* W51/W53/W122: el audio original no se pudo decodificar (Mypal 78
+       con WebM/Opus o MP3/WMF). Se prueba Ogg Vorbis, luego WAV PCM y
+       por último MP3; si ninguno funciona, aviso claro al usuario. */
     const aErrEv = function (e) {
-      if (aErrTries >= 2) return;
       const el = e.target;
-      const alt = compatFallback(el, 'AUDIO', aErrTries);
-      if (!alt) return;
-      aErrTries++;
+      const alt = compatFallback(el, 'AUDIO');
+      if (!alt) { audioFail(el); return; }
       el.src = alt;
       try { el.load(); } catch (err) {}
       /* Si el usuario ya había pulsado play, el cambio de formato no debe
@@ -735,15 +762,13 @@ export const MessageRow = {
       const d = e.target.duration;
       afDur.value = (isFinite(d) && d > 0) ? d : 0;
     };
-    let afErrTries = 0;
     const afErrEv = function (e) {
-      if (afErrTries >= 2) return;
-      const alt = compatFallback(e.target, 'AUDIO', afErrTries);
-      if (!alt) return;
-      afErrTries++;
-      e.target.src = alt;
-      try { e.target.load(); } catch (err) {}
-      if (afWantPlay) safePlay(e.target);
+      const el = e.target;
+      const alt = compatFallback(el, 'AUDIO');
+      if (!alt) { audioFail(el); return; }
+      el.src = alt;
+      try { el.load(); } catch (err) {}
+      if (afWantPlay) safePlay(el);
     };
     const afTimeUpd = function (e) { afCur.value = e.target.currentTime || 0; };
     const afPlayEv = function () { afWantPlay = false; afPlaying.value = true; };

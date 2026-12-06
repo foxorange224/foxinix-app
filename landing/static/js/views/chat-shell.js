@@ -70,7 +70,7 @@ import {
 /* W15: descarga de archivos con progreso, cancelación y reintento. */
 import {
   startDownload, getBlob, markDlDone, compatUrl, markMediaCompat,
-  markOggBroken, audioFallbackFmt, forgetCached, cacheMedia,
+  forgetCached, cacheMedia,
 } from '../mediadl.js';
 import { emojiCats, emojiCat, emojiRecent, emojiSearch, emojiPush,
   emojiCode, shortcodesToEmoji, emojiCodesPrefix,

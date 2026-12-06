@@ -10,7 +10,8 @@ hasta Vorbis falla, WAV PCM.
   2. ?fmt=wav devuelve audio/wav PCM (RIFF/WAVE), admite Range.
   3. En la UI, con audio/mpeg marcado como fallido, el <audio> pide
      directamente el Ogg y lo decodifica sin error.
-  4. Si Ogg/Vorbis también está marcado como fallido, pide WAV PCM.
+  4. Si el navegador no puede con Ogg (media.ogg.enabled=false), el
+     evento error encadena WAV PCM y lo decodifica.
 
 Uso: server/.venv/bin/python tests/w53_test.py [--base http://127.0.0.1:8899]
 """
@@ -44,10 +45,12 @@ def step(name, cond, detail=""):
         print(f"  \u2717 {name}: {detail}")
 
 
-def shot(url, out, js=None, wait=400, timeout=180):
+def shot(url, out, js=None, prefs=None, wait=400, timeout=180):
     cmd = [str(ct.PY), str(ct.SHOT), url, str(out), "--wait", str(wait)]
     if js:
         cmd += ["--js", js]
+    for p in prefs or []:
+        cmd += ["--pref", p]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     res = None
     for line in r.stdout.splitlines():
@@ -171,12 +174,12 @@ def main():
          f"st={st} range={h.get('Content-Range')}")
 
     print("→ 3/4 fallback de la UI")
-    ok, res, log = shot(a.base + "/", SHOTS / "w53-0-sesion.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w53-0-sesion.png",
                         js=sess_js(A))
     step("sesión inyectada", ok and res == "sesión inyectada", log[-300:])
 
     ok, res, log = shot(
-        a.base + "/", SHOTS / "w53-1-ogg.png", wait=800,
+        a.base + "/app", SHOTS / "w53-1-ogg.png", wait=800,
         js=OPEN_CHAT_JS.replace("{ogg}", "false"))
     try:
         d = json.loads(res) if res else {}
@@ -187,8 +190,9 @@ def main():
          d.get("err") == 0, f"{res} {log[-300:]}")
 
     ok, res, log = shot(
-        a.base + "/", SHOTS / "w53-2-wav.png", wait=800,
-        js=OPEN_CHAT_JS.replace("{ogg}", "true"))
+        a.base + "/app", SHOTS / "w53-2-wav.png", wait=800,
+        js=OPEN_CHAT_JS.replace("{ogg}", "true"),
+        prefs=["media.ogg.enabled=false"])
     try:
         d = json.loads(res) if res else {}
     except Exception:

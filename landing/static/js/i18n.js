@@ -791,6 +791,10 @@ const EN = {
   '@activos': '@online',           /* menciona sólo a los conectados */
   'Este video tiene un error y no se puede reproducir':
     'This video has an error and cannot be played',
+  /* W122: audio sin ningún formato reproducible */
+  'No se pudo reproducir la nota de voz':
+    'Could not play the voice message',
+  'No se pudo reproducir el audio': 'Could not play the audio',
   'Pantalla completa': 'Fullscreen',
   'Salir de pantalla completa': 'Exit fullscreen',
   'Velocidad': 'Speed',

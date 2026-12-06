@@ -31,17 +31,36 @@ READY_JS = (
 )
 
 
-def launch_firefox(width, height):
+def _pref_literal(value):
+    """Convierte el valor de --pref a un literal JS (bool/número/string)."""
+    v = str(value).strip()
+    if v.lower() in ("true", "false"):
+        return v.lower()
+    try:
+        return str(int(v))
+    except ValueError:
+        pass
+    return json.dumps(v)
+
+
+def launch_firefox(width, height, prefs=None):
     os.makedirs(PROFILE, exist_ok=True)
     # El micrófono falso para E2E de voz no es un flag de Firefox sino prefs
     # en <PROFILE>/user.js (media.navigator.*): se reescriben en CADA arranque
     # para no depender de un archivo suelto (si se pierde, la voz deja de
     # funcionar y getUserMedia se cuelga en headless sin backend de audio).
+    lines = [
+        'user_pref("media.navigator.streams.fake", true);\n'
+        'user_pref("media.navigator.permission.disabled", true);\n'
+    ]
+    for item in prefs or []:
+        name, sep, value = str(item).partition("=")
+        if not sep or not name.strip():
+            continue
+        lines.append('user_pref(%s, %s);\n' % (
+            json.dumps(name.strip()), _pref_literal(value)))
     with open(os.path.join(PROFILE, "user.js"), "w") as f:
-        f.write(
-            'user_pref("media.navigator.streams.fake", true);\n'
-            'user_pref("media.navigator.permission.disabled", true);\n'
-        )
+        f.write("".join(lines))
     return subprocess.Popen(
         [
             "firefox", "--headless", "--profile", PROFILE, "-no-remote",
@@ -142,7 +161,7 @@ class BiDi:
 
 
 async def run(a):
-    proc = launch_firefox(a.width, a.height)
+    proc = launch_firefox(a.width, a.height, a.prefs)
     code = 0
     b = None
     try:
@@ -295,6 +314,9 @@ def main():
     ap.add_argument("--height", type=int, default=860)
     ap.add_argument("--viewport", action="store_true",
                     help="usar --width/--height como viewport exacto")
+    ap.add_argument("--pref", action="append", default=[], dest="prefs",
+                    metavar="NAME=VALUE",
+                    help="user_pref extra para el perfil de prueba (repetible)")
     a = ap.parse_args()
     sys.exit(asyncio.run(run(a)))
 
