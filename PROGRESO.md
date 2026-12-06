@@ -1,7 +1,7 @@
 # PROGRESO — Foxinix app nativa (NativeScript 9 + Vue) + web
 
-Última actualización: 2026-11-22
-Rama: `main` (W116: el Ausente automático no sobrevive al cierre)
+Última actualización: 2026-12-06
+Rama: `main` (W118: el redirect de /chat solo atrapa el segmento exacto)
 
 ## Estado de los hits (W-números)
 
@@ -13,6 +13,7 @@ Rama: `main` (W116: el Ausente automático no sobrevive al cierre)
 | W114 | Renombrar grupo desde chat-more ⋮ | d76c756 + 8717397 (docs) | 10 PASS / 0 FAIL | verde (captura 34) |
 | W115 | Política de contraseñas visible y coherente (web + nativa) | `dc3ac38` + `d4f9df3` + `5e903d5` | 24 PASS backend + 12 PASS frontend + 18 PASS nativa | verde (release); capturas canceladas por emulador colgado |
 | W116 | El “Ausente” automático no sobrevive al cierre de la app | `c94572c` | `server/tests/auto_presence_test.py` (auto, manual y dos pestañas) | desplegado y verificado en producción el 2026-11-22; Firefox headless sin errores JS |
+| W118 | El redirect de `/chat` solo atrapa el segmento exacto o sus subrutas; `/chatter`, `/chats` y `/chatmost` ya no se convierten en `/appter`, `/apps` y `/appmost`. Conserva subruta y query | `09267d0` | `tests/w118_landing_redirect_test.py` (17 PASS / 0 FAIL) | desplegado y verificado en local (8844) y público (Firefox headless: `/chat/user/1?m=5` → `/app/user/1?m=5`; `/chatter` sigue en 404) |
 
 Web (landing):
 - Mejoras al sitio público: og.png versión `?v=20261119`, sección "Novedades de Foxinix", copyright automático ya en app.js | `97bf422 feat(web): mejoras al sitio público (landing)`
@@ -90,9 +91,10 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 - `README.md`, `docs/API.md`, `PROGRESO.md` (este archivo)
 
 ## Próxima acción inmediata
-1. Sincronizar el espejo `Foxinix-main` cuando se vaya a publicar (sigue en W106).
-2. Publicar v0.2.6 solo cuando el usuario lo pida.
-3. W112 sigue bloqueado por WebRTC nativo.
+1. W119: soporte `around` en el endpoint de mensajes y salto a respuestas no cargadas.
+2. Sincronizar el espejo `Foxinix-main` cuando se vaya a publicar (sigue en W106).
+3. Publicar v0.2.6 solo cuando el usuario lo pida.
+4. W112 sigue bloqueado por WebRTC nativo.
 
 ## Despliegue W116 (2026-11-22)
 - Backend copiado a `/home/FoxOrange/chat-server/app/` y `chat-server` reiniciado;
@@ -101,3 +103,11 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
   `online`; Ausente manual → persiste; con dos conexiones sólo limpia la última.
 - La web pública sirve el JS nuevo (cache-busting) y la app cargó en Firefox
   headless sin errores JS.
+
+## Despliegue W118 (2026-12-06)
+- `server/landing_main.py` copiado a `/home/FoxOrange/chat-server/landing_main.py`
+  y `landing-server` reiniciado.
+- `tests/w118_landing_redirect_test.py`: 17 PASS / 0 FAIL contra
+  `http://127.0.0.1:8844` y `https://foxinix.qzz.io`.
+- Firefox headless confirmó `/chat/user/1?m=5` → `/app/user/1?m=5`;
+  `/chatter` permanece en 404.
