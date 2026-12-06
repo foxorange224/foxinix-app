@@ -1133,10 +1133,10 @@ export const ChatShell = {
 
     /* ---------- ciclo de vida ---------- */
 
-    /* W38: la fase "Cargando vista previas…" precarga las fotos de la
-       lista (avatares + la última imagen de cada chat + perfiles);
-       las ondas de audio ya vienen con el último mensaje. Acotado: 40
-       imágenes y tope de 3 s (la app no se queda esperando red lenta). */
+    /* W38: precarga las fotos de la lista (avatares + la última imagen
+       de cada chat + perfiles); las ondas de audio ya vienen con el
+       último mensaje. W120: ya no forma parte del arranque bloqueante;
+       se dispara en segundo plano. Acotado: 40 imágenes y tope de 3 s. */
     const warmPreviews = function () {
       const urls = [];
       const seen = {};
@@ -1168,26 +1168,28 @@ export const ChatShell = {
     };
 
     /* W27h: arranque de la interfaz — la pantalla de carga (W38) muestra
-       cada fase real: chats ("Cargando los mensajes…"), gente/bloques
-       ("Cargando usuarios…"), fotos de la lista ("Cargando vista
-       previas…") y, si la URL pide un chat, sus mensajes: la app se
-       revela completa de una vez. */
+       cada fase real. W120: la app se revela en cuanto están los chats y
+       la conversación pedida; gente, bloqueos y fotos de la lista se
+       cargan en segundo plano. Antes `warmPreviews()` podía retener el
+       arranque hasta 3 s con "Cargando vista previas…". */
     const bootAll = async function () {
       try {
         store.bootPhase = 'chats';
         await loadChats();
         resolvePendingChat();   // por si la lista ya existía (reentrada)
-        store.bootPhase = 'people';
-        await Promise.all([loadPeople(), loadBlocks()]);
-        store.bootPhase = 'previews';
-        await warmPreviews();
-        store.bootPhase = 'ready';
         if (store.activeChatId && !store.loaded[store.activeChatId]) {
           await openChat(store.activeChatId, true);
         }
       } finally {
+        store.bootPhase = 'ready';
         store.booting = false;
       }
+      /* W120: segundo plano. `loadPeople`/`loadBlocks` ya tragan sus
+         errores; las fotos se precargan después para no competir con
+         la conversación inicial. */
+      Promise.all([loadPeople(), loadBlocks()])
+        .then(warmPreviews)
+        .catch(function () {});
     };
 
     Vue.onMounted(function () {

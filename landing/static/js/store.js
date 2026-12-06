@@ -221,7 +221,9 @@ export const store = reactive({
 /* W38: fases del arranque, en orden — su texto y el progreso de la
    barra de la pantalla de carga (views/bootscreen.js). store.bootPhase
    guarda la clave de la fase activa; la avanzan bootstrap() (api.js)
-   y bootAll() (views/chat.js). */
+   y bootAll() (views/chat-shell.js). W120: el arranque real ya no pasa
+   por 'people' ni 'previews' (van en segundo plano), pero las fases se
+   conservan para la pantalla de carga y sus pruebas. */
 export const BOOT_PHASES = [
   { key: 'resources', progress: 0.15, txt: 'Descargando los recursos…' },
   { key: 'session', progress: 0.35, txt: 'Iniciando sesión…' },
