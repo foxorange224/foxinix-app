@@ -475,6 +475,8 @@ export async function openChat(id, keepJump) {
   touchChat(id);
   /* W27b: al entrar a un chat se cierra la pantalla Personas (móvil) */
   store.peopleMobile = false;
+  /* W121: y también la vista Personas del centro en escritorio. */
+  store.peopleHome = false;
   /* W22: el salto ?m= pertenece al chat de la URL; al entrar a otro
      chat desde la lista se limpia. */
   if (!keepJump && store.jumpMsg) store.jumpMsg = 0;
@@ -736,6 +738,9 @@ export async function loadPeople() {
     const r = await api('GET', '/people', undefined, { retry401: true });
     if (!store.hasSession) return;
     store.people = r;
+    /* W121: ya se sabe si hay amigos/solicitudes; el home decide entre
+       Personas y el onboarding con esto. */
+    store.peopleReady = true;
   } catch (e) {
     /* sin sesión o red: el panel muestra su estado vacío */
   }

@@ -113,6 +113,10 @@ export const store = reactive({
   newChatMode: 'dm',      // dm | group | add (agregar miembro al grupo activo)
   /* ---- W27: panel Personas/Amigos (en el centro, sin chat abierto) ---- */
   people: null,           // {friends:[], sent:[], received:[]} | null
+  /* W121: true cuando /people ya respondió. Mientras no se sabe, el
+     centro muestra Personas; el onboarding solo aparece si de verdad
+     no hay amigos ni solicitudes. */
+  peopleReady: false,
   blocks: [],             // W28e: ids de los usuarios que yo bloqueé
   /* ---- W6: panel de usuario, perfil y ajustes ---- */
   settingsOpen: false,    // modal "Ajustes"
@@ -124,6 +128,10 @@ export const store = reactive({
   meEditOpen: false,      // modal "Editar perfil" (foto, nombre, estado, bio)
   unameOpen: false,       // W60: modal aparte para cambiar el @usuario
   peopleMobile: false,    // W27b: pantalla Personas a pantalla completa (móvil)
+  /* W121: Personas abierta a mano en el centro del escritorio. Si hay
+     amigos o solicitudes, el home sin chat ya la muestra por su cuenta;
+     esto solo fuerza la vista con la agenda vacía. */
+  peopleHome: false,
   peopleTab: 'active',    // W27c: pestaña de Personas (la reinicia el sidebar)
   /* W27b: foto de grupo en edición { chatId, src, initial } — vive en el
      panel de info del chat */
@@ -141,7 +149,7 @@ export const store = reactive({
   pwOpen: false,          // W8: ventana "cambiar contraseña" (desde Ajustes)
   emOpen: false,          // W8: ventana "cambiar correo" (desde Ajustes)
   /* ---- W7: info del chat, menú contextual, picker de reacciones ---- */
-  infoOpen: false,        // panel derecho "info del chat" (default: pantalla ancha)
+  infoOpen: false,        // panel derecho "info del chat" (W121: cerrado por defecto)
   info: null,             // {chatId, loading, members: [], error} | null
   groupProfile: null,     // W78: {chat, members[], gallery[]} para el modal de perfil de grupo
   pinsModal: false,       // W29l: modal "Mensajes fijados" (abre desde la info)

@@ -159,8 +159,10 @@ export function clearSession() {
   store.jumpMsg = 0;
   store.pendingPath = null;
   store.people = null;
+  store.peopleReady = false;
   store.blocks = [];
   store.peopleMobile = false;
+  store.peopleHome = false;
   store.peopleTab = 'active';
   store.call = null;
   store.dlSaved = {};

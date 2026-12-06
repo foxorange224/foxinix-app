@@ -411,6 +411,8 @@ const EN = {
   /* ---------- lista de chats y búsqueda ---------- */
   'Nuevo mensaje': 'New message',
   'Nuevo chat': 'New chat',
+  'Elegí un chat para empezar': 'Choose a chat to get started',
+  'Buscá una conversación o creá una nueva.': 'Search for a conversation or start a new one.',
   'Nuevo grupo': 'New group',
   'Agregar al grupo': 'Add to group',
   'Agregar miembros': 'Add members',

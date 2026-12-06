@@ -1200,7 +1200,6 @@ export const ChatShell = {
       const start = function () {
         startWS();
         bootAll().then(consumeNativeTarget);   // W27h + W57: aviso nativo al final
-        initInfoPanel();                       // W7: info por defecto si hay lugar
       };
       bootPermissions().catch(function () {}).then(start);
       /* W61/W62: favoritos y biblioteca se cargan al arrancar para que
@@ -1618,10 +1617,9 @@ export const ChatShell = {
       if (store.infoOpen && store.activeChatId) loadMembers(store.activeChatId);
     };
 
-    /* El panel derecho queda abierto por defecto si hay lugar (W7). */
-    const initInfoPanel = function () {
-      store.infoOpen = DomAdapter.getInnerWidth() > 1100;
-    };
+    /* W121: el panel derecho arranca cerrado. Antes, en escritorio ancho
+       (>1100px) se abría solo y comprimía el chat sin que el usuario lo
+       pidiera. Se sigue abriendo con el botón de info. */
 
     /* W19: sidebar colapsable (solo escritorio; en móvil manda el
        layout de pantalla completa y el botón queda oculto). */
@@ -1640,9 +1638,25 @@ export const ChatShell = {
     Vue.onUnmounted(function () {
       DomAdapter.removeWindowEventListener('resize', onResizeW);
     });
+    /* W121: ¿el usuario ya tiene gente? Amigos, solicitudes recibidas o
+       enviadas cuentan: si hay alguna, el centro sin chat vuelve a ser
+       Personas (como siempre); el onboarding solo queda para quien
+       todavía no tiene ningún contacto. */
+    const hasPeople = Vue.computed(function () {
+      const p = store.people;
+      if (!p) return false;
+      return !!((p.friends && p.friends.length) ||
+                (p.received && p.received.length) ||
+                (p.sent && p.sent.length));
+    });
     const peopleActive = Vue.computed(function () {
       if (store.showArchived) return false;
-      return isNarrow.value ? !!store.peopleMobile : !store.activeChatId;
+      /* En móvil sigue mandando la pantalla completa de Personas. */
+      if (isNarrow.value) return !!store.peopleMobile;
+      if (store.activeChatId) return false;
+      /* Explícita, o ya hay contactos: Personas ocupa el centro. Mientras
+         /people no respondió no se muestra el onboarding a ciegas. */
+      return !!store.peopleHome || !store.peopleReady || hasPeople.value;
     });
     /* W29a: globo con las solicitudes de amistad recibidas (tope 9+). */
     const reqCount = Vue.computed(function () {
@@ -1658,6 +1672,7 @@ export const ChatShell = {
       store.settingsOpen = false;
       store.settingsAtHome = false;
       store.peopleMobile = false;
+      store.peopleHome = false;
       store.search = '';
       if (isNarrow.value && store.activeChatId) closeChat();
       /* W60: si está bloqueada, la lista NO se revela detrás del modal
@@ -1708,12 +1723,17 @@ export const ChatShell = {
       store.peopleTab = 'active';
       if (isNarrow.value) {
         if (store.activeChatId) closeChat();
+        store.peopleHome = false;
         store.peopleMobile = true;
-      } else if (store.activeChatId) {
-        closeChat();
+      } else {
+        if (store.activeChatId) closeChat();
+        store.peopleHome = true;
       }
     };
-    const closePeople = function () { store.peopleMobile = false; };
+    const closePeople = function () {
+      store.peopleMobile = false;
+      store.peopleHome = false;
+    };
 
     /* W65: el modal "Solicitud enviada" enlaza a esta pantalla. */
     const goRequests = function () {
@@ -1725,9 +1745,11 @@ export const ChatShell = {
       store.peopleTab = 'req';
       if (isNarrow.value) {
         if (store.activeChatId) closeChat();
+        store.peopleHome = false;
         store.peopleMobile = true;
-      } else if (store.activeChatId) {
-        closeChat();
+      } else {
+        if (store.activeChatId) closeChat();
+        store.peopleHome = true;
       }
     };
     Vue.watch(function () { return store.requestsJump; }, function (nv, ov) {
@@ -1740,6 +1762,7 @@ export const ChatShell = {
     const mobileChats = function () {
       store.settingsOpen = false;
       store.peopleMobile = false;
+      store.peopleHome = false;
       store.showArchived = false;
       leaveArchiveLock();
       if (store.activeChatId) closeChat();
@@ -2865,9 +2888,10 @@ export const ChatShell = {
         '</footer>' +
       '</main>' +
 
-      /* W27: sin chat abierto, el centro muestra Personas (Activos +
-         Solicitudes); la lista de chats vive siempre en el sidebar */
-      '<main class="chat-pane people-pane" v-else>' +
+      /* W27: Personas en el centro (Activos + Solicitudes); la lista de
+         chats vive siempre en el sidebar. W121: ya no es el descarte del
+         home: solo se muestra al elegir Personas. */
+      '<main class="chat-pane people-pane" v-else-if="peopleActive">' +
         /* W54: título de pantalla en móvil (en escritorio Personas vive
            en el centro y no necesita app bar propia). */
         /* W54: la MISMA barra del sidebar (logo + título + ＋ + perfil),
@@ -2900,6 +2924,21 @@ export const ChatShell = {
           '<svg class="ic"><use href="#i-back"></use></svg>' +
         '</button>' +
         '<people-panel></people-panel>' +
+      '</main>' +
+
+      /* W121: home de escritorio sin conversación. Ocupa el centro (el
+         sidebar sigue a la vista) en vez de mostrar Personas vacío. En
+         móvil CSS lo oculta mientras no haya chat abierto. */
+      '<main class="chat-pane empty-pane" v-else>' +
+        '<div class="empty-wrap">' +
+          '<svg class="empty-logo" aria-hidden="true"><use href="#i-logo-mark"></use></svg>' +
+          '<h1 class="empty-title">{{ t(\'Elegí un chat para empezar\') }}</h1>' +
+          '<p class="empty-sub">{{ t(\'Buscá una conversación o creá una nueva.\') }}</p>' +
+          '<button class="btn empty-new" type="button" @click="startNewChat">' +
+            '<svg class="ic"><use href="#i-plus"></use></svg>' +
+            '<span>{{ t(\'Nuevo chat\') }}</span>' +
+          '</button>' +
+        '</div>' +
       '</main>' +
 
       /* W54: barra inferior estilo app. Solo con la lista o Personas a

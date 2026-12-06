@@ -4,10 +4,9 @@
 Siembra A, B y C (+ grupo con B, amistad C↔A y un mensaje en el DM A-C)
 y maneja Firefox headless (BiDi):
 
-  1. arranque por defecto: Personas (Activos + Solicitudes) ocupa el
-     centro —reemplaza la bienvenida—, la lista de chats vive siempre
-     en el sidebar y la opción "Personas" (con su icono) está en el
-     PANEL DE CHATS, arriba de la lista
+  1. arranque por defecto: con amigos/chats, Personas (Activos +
+     Solicitudes) ocupa el centro; la opción con su icono vive en el
+     sidebar, arriba de la lista de chats
   2. A busca a B y le envía la solicitud → aparece en Enviados (y el
      botón de resultados queda en "Solicitud enviada")
   3. B ve Recibidas → Aceptar → se crea el DM y reemplaza Personas por
@@ -15,7 +14,8 @@ y maneja Firefox headless (BiDi):
   4. Activos solo lista amigos en línea: C aparece (y sigue apareciendo
      con estado "No molestar" o "Ausente"); B, desconectado, no está
   5. info del DM con B (offline con preset "en línea" guardado): la
-     píldora dice "Desconectado" y el puntito del info mide 23px (doble)
+     ficha muestra portada, no repite Conexión/Desconectado y el puntito
+     mide 22px (doble, el de la ficha del contacto)
   6. ⋮ de la lista en el grupo (owner): "Cambiar foto del grupo"
      presente; la info del grupo ya no tiene el botón grande de salir
      y "Salir del grupo" vive en el ⋮ de la info
@@ -130,13 +130,29 @@ W_HELP = """const setVal = (el, v) => {
     return false;
   };
   const peopleWait = async () => {
-    /* W27 rediseño: Personas vive en el CENTRO (reemplaza la bienvenida
-       mientras no hay chat abierto); el sidebar siempre lista chats. */
+    /* W121: Personas vive en el CENTRO y se abre desde el sidebar. Cada
+       navegación nueva arranca en el empty state, así que el helper la
+       abre si hace falta (antes era el home por defecto). */
+    if (document.querySelector('.chat-pane.people-pane .ppl')) return true;
+    const p = document.querySelector('.sidebar > .side-people') ||
+      await wait('.sidebar > .side-people', 8000);
+    if (p) p.click();
     return !!(await wait('.chat-pane.people-pane .ppl'));
   };
   const ensureInfo = async () => {
     if (document.querySelector('.profile-panel')) return true;
-    const b = await wait('[title="Info del chat"]', 6000);
+    /* W121: el panel arranca cerrado; el título del botón depende del
+       tipo de chat ("Info del usuario" / "Info del grupo"). */
+    const t0 = Date.now();
+    let b = null;
+    while (Date.now() - t0 < 6000) {
+      b = Array.from(document.querySelectorAll('.chat-head .icon-btn'))
+        .filter(function (x) {
+          return /info/i.test(x.getAttribute('title') || '');
+        })[0] || null;
+      if (b) break;
+      await sleep(100);
+    }
     if (!b) return false;
     b.click();
     return !!(await wait('.profile-panel', 6000));
@@ -233,21 +249,32 @@ def main():
                          f"ocupar varias lineas del chat de prueba"})
         time.sleep(0.5)
 
-    # =================== 1. arranque por defecto en Personas ===========
-    print("→ paso1 arranque por defecto (Personas)")
-    shot(a.base + "/", SHOTS / "w27-0-prep.png",
-         js="localStorage.removeItem('fm.session'); 'limpia'", wait=200)
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-0-injectar.png",
+    # ========== 1. home sin chat con amigos: Personas ===================
+    print("→ paso1 home sin chat con amigos: Personas")
+    shot(a.base + "/app", SHOTS / "w27-0-prep.png",
+         js="localStorage.removeItem('fm.session'); localStorage.setItem('fm.lang', 'es'); 'limpia'",
+         wait=200)
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-0-injectar.png",
                         js=sess_js(A))
     step("sesión inyectada", ok and res == "sesión inyectada", log[-300:])
     js1 = """(async () => {
       """ + W_WAIT + """
+      /* W121: A ya tiene amigos/chats, así que Personas vuelve a ser el
+         home sin chat. El onboarding queda solo para agendas vacías. */
+      await wait('.chat-list .chat-item');
+      const row = document.querySelector('.sidebar > .side-people');
+      const list = document.querySelector('.chat-list');
+      const home = {
+        empty: !!document.querySelector('.chat-pane.empty-pane'),
+        people: !!document.querySelector('.chat-pane.people-pane'),
+      };
+      if (!row) return 'FAIL: sin opción Personas en el sidebar';
+      if (!home.people) row.click();
       const t = await wait('.chat-pane.people-pane .ppl');
       if (!t) return 'FAIL: sin panel Personas en el centro';
       await sleep(400);
-      const row = document.querySelector('.sidebar > .side-people');
-      const list = document.querySelector('.chat-list');
       return JSON.stringify({
+        home: home,
         ppl: !!document.querySelector('.chat-pane.people-pane .ppl'),
         lst: !!document.querySelector('.chat-list'),
         tabs: document.querySelectorAll('.side-tabs').length,
@@ -260,9 +287,12 @@ def main():
         backBtn: !!document.querySelector('.people-pane .ppl-back-btn'),
       });
     })()"""
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-1-personas.png", js=js1)
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-1-personas.png", js=js1)
     d = json.loads(res) if res and res.startswith("{") else {}
-    step("Personas ocupa el centro (reemplaza la bienvenida) y la lista "
+    home = d.get("home") or {}
+    step("con amigos, el home sin chat es Personas, no el onboarding",
+         ok and home.get("people") and not home.get("empty"), d or log[-400:])
+    step("Personas ocupa el centro y la lista "
          "de chats vive en el sidebar",
          ok and d.get("ppl") and d.get("lst") and d.get("tabs") == 0
          and d.get("act") and not d.get("welc"), d or log[-400:])
@@ -363,7 +393,7 @@ def main():
                               findH: findH, rowsF: rowsF, bVisible: bVisible,
                               emptyTxt: emptyTxt, ctaOk: ctaOk });
     })()"""
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-2-solicitud.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-2-solicitud.png",
                                js=js2, wait=500)
     d = json.loads(res) if res and res.startswith("{") else {}
     step("solicitud enviada → Enviados con A=Cancelar",
@@ -382,9 +412,9 @@ def main():
 
     # =================== 3. B acepta → DM abierto ======================
     print("→ paso3 B acepta la solicitud")
-    shot(a.base + "/", SHOTS / "w27-3-prep-b.png",
+    shot(a.base + "/app", SHOTS / "w27-3-prep-b.png",
          js="localStorage.removeItem('fm.session'); 'limpia'", wait=200)
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-3-inj-b.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-3-inj-b.png",
                                js=sess_js(B))
     step("sesión de B inyectada", ok and res == "sesión inyectada", log[-300:])
     js3 = """(async () => {
@@ -412,7 +442,7 @@ def main():
       }
       return 'FAIL: no abrió el DM';
     })()"""
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-4-dm-abierto.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-4-dm-abierto.png",
                                js=js3, wait=500)
     d = json.loads(res) if res and res.startswith("{") else {}
     step("aceptar crea el DM y reemplaza Personas por la conversación",
@@ -420,7 +450,7 @@ def main():
 
     # =================== 4. Activos: solo en línea ===================
     print("→ paso4 Activos: solo en línea (dnd/ausente cuentan)")
-    ct.run_shot(a.base + "/", SHOTS / "w27-x.png", js=sess_js(A))
+    ct.run_shot(a.base + "/app", SHOTS / "w27-x.png", js=sess_js(A))
     js4 = """(async () => {
       """ + W_WAIT + W_HELP + """
       if (!(await peopleWait())) return 'FAIL: sin panel personas';
@@ -501,7 +531,7 @@ def main():
     })()"""
     js4 = js4.replace("«CID»", str(C["user"]["id"])).replace("«BD»", BD)
     js4 = js4.replace("«CD»", CD)
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-5-activos.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-5-activos.png",
                                js=js4, wait=500)
     d = json.loads(res) if res and res.startswith("{") else {}
     seq = d.get("seq") or []
@@ -516,8 +546,9 @@ def main():
          and "st-busy" in (d.get("busyDot") or ""),
          (d.get("dndLine"), d.get("busyLine"), d.get("dndDot"),
           d.get("busyDot")))
-    step("sin ningún amigo en línea: aviso «Ningún amigo en línea»",
-         d.get("emptyTxt") == "Ningún amigo en línea", d.get("emptyTxt"))
+    step("sin ningún amigo en línea: aviso de lista vacía",
+         "Cuando tus contactos se conecten" in (d.get("emptyTxt") or ""),
+         d.get("emptyTxt"))
 
     # =================== 5. perfil del DM: Desconectado + punto 22px ===
     print("→ paso5 info del DM con B: píldora y punto doble")
@@ -536,7 +567,7 @@ def main():
                               banner: !!(info && info.querySelector('.pf-banner')) });
     })()"""
     js5 = js5.replace("«BD»", BD)
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-6-perfil-offline.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-6-perfil-offline.png",
                                js=js5, wait=600)
     d = json.loads(res) if res and res.startswith("{") else {}
     step("la ficha del DM ya no repite Conexión/Desconectado y muestra "
@@ -572,7 +603,7 @@ def main():
                               items2: items2 });
     })()"""
     js6 = js6.replace("«GT»", GTITLE)
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-7-menu-grupo.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-7-menu-grupo.png",
                                js=js6, wait=500)
     d = json.loads(res) if res and res.startswith("{") else {}
     items = d.get("items") or []
@@ -611,7 +642,7 @@ def main():
       return 'FAIL: la lista no refrescó la foto del grupo';
     })()"""
     js7 = js7.replace("«GT»", GTITLE)
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-8-foto-grupo.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-8-foto-grupo.png",
                                js=js7, wait=1500)
     step("chat_updated refresca la lista: el avatar del grupo se ve",
          ok and res and not str(res).startswith("FAIL"), res or log[-400:])
@@ -681,7 +712,7 @@ def main():
     js7b = (js7b.replace("«GT»", GTITLE)
                 .replace("«GID»", str(gid))
                 .replace("«PNG»", ",".join(str(b) for b in PNG2)))
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-8b-editor-grupo.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-8b-editor-grupo.png",
                         js=js7b, wait=2500)
     d = json.loads(res) if res and res.startswith("{") else {}
     step("la cámara del grupo abre el editor y Aplicar sube el recorte",
@@ -708,14 +739,16 @@ def main():
       return JSON.stringify({ sec: sec, names: names, dots: dots, dotW: dotW });
     })()"""
     js8 = js8.replace("«GT»", GTITLE)
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-9-miembros.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-9-miembros.png",
                                js=js8, wait=600)
     d = json.loads(res) if res and res.startswith("{") else {}
     names = d.get("names") or []
     step("miembros ordenados: A (en línea) antes que B (desconectado)",
          len(names) >= 2 and names[0] == AD and names[1] == BD, names)
-    step("etiquetas En línea / Desconectados en el info",
-         (d.get("sec") or []) == ["En línea", "Desconectados"], d.get("sec"))
+    step("etiquetas En línea / Desconectados en el info (antes del "
+         "enlace de invitación)",
+         (d.get("sec") or [])[:2] == ["En línea", "Desconectados"],
+         d.get("sec"))
     dots = d.get("dots") or []
     step("puntitos: A con clase on y B con st-off",
          dots and "on" in dots[0] and "st-off" in dots[-1], dots)
@@ -739,7 +772,7 @@ def main():
       return JSON.stringify({ st0: st0, st1: msgs.scrollTop });
     })()"""
     js9 = js9.replace("«CD»", CD)
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-10-autoscroll.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-10-autoscroll.png",
                                js=js9, wait=600)
     d = json.loads(res) if res and res.startswith("{") else {}
     step("al crecer una fila estando al final, la vista baja sola",
@@ -761,7 +794,10 @@ def main():
       if (view.querySelector('input[type=file]')) {
         return 'FAIL: la vista no debe tener el formulario';
       }
-      const pencil = view.querySelector('.mp-edit-open');
+      const pencil = view.querySelector('.mp-edit-open') ||
+        Array.from(view.querySelectorAll('button')).filter(function (b) {
+          return b.textContent.indexOf('Editar perfil') >= 0;
+        })[0];
       if (!pencil) return 'FAIL: sin lápiz de editar';
       const pencilIc = pencil.querySelector('use');
       const pencilOk = !!pencilIc &&
@@ -841,7 +877,7 @@ def main():
                               restored: restored, status: statusTxt });
     })()"""
     js10 = js10.replace("«PNG»", ",".join(str(b) for b in PNG2))
-    ok, res, log = shot(a.base + "/", SHOTS / "w27-11-editor.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w27-11-editor.png",
                                js=js10, wait=4000)
     d = json.loads(res) if res and res.startswith("{") else {}
     step("el lápiz abre Editar perfil (modal aparte) y el editor "
@@ -934,7 +970,7 @@ def main():
         cid: cid, noCover: noCover, loadShown: loadShown, loadGone: loadGone,
         centered: centered, aboveComposer: aboveComposer });
     })()"""
-    ok11, res11, log11 = shot(a.base + "/", SHOTS / "w27-12-carga.png",
+    ok11, res11, log11 = shot(a.base + "/app", SHOTS / "w27-12-carga.png",
                               js=js11, wait=3000)
     d11 = json.loads(res11) if res11 and res11.startswith("{") else {}
     step("W27h: la barra de búsqueda de Personas tiene aire arriba (18px)",
