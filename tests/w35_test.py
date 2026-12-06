@@ -233,6 +233,12 @@ def main():
     step("unfurl javascript: → 400", st == 400, f"st={st}")
     st, _ = ct.http("POST", a.base + "/api/link-preview", {"url": a.base + "/"})
     step("unfurl sin token → 401", st == 401, f"st={st}")
+    # W123: un fallo remoto esperado no puede ser 5xx (Cloudflare lo
+    # intercepta con su propia página sin ACAO y el navegador reporta CORS).
+    st, _ = ct.http("POST", a.base + "/api/link-preview",
+                    {"url": a.base + "/static/no-existe.png"},
+                    token=A["access"])
+    step("unfurl remoto 404 → 422 (4xx, no 502)", st == 422, f"st={st}")
 
     # ============ 4. GIF animado conservado ==========================
     print("→ paso4 gif animado")
@@ -278,16 +284,16 @@ def main():
                  "client_msg_id": str(uuid.uuid4())})
 
     # ============ sesión de A en el navegador ========================
-    ok, res, log = shot(a.base + "/", SHOTS / "w35-0-injectar.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w35-0-injectar.png",
                         js=sess_js(A))
     step("sesión inyectada", ok and res == "sesión inyectada", log[-300:])
 
-    ok, res, log = shot(a.base + "/", SHOTS / "w35-1-abrir.png", js=JS_OPEN)
+    ok, res, log = shot(a.base + "/app", SHOTS / "w35-1-abrir.png", js=JS_OPEN)
     step("chat abierto", ok and res == "OK", f"res={res!r} log={log[-200:]}")
 
     # ============ 1. links https/mailto + sin javascript =============
     print("→ paso1 links en el texto")
-    ok, res, log = shot(a.base + "/", SHOTS / "w35-2-links.png", js=JS_LINKS)
+    ok, res, log = shot(a.base + "/app", SHOTS / "w35-2-links.png", js=JS_LINKS)
     d = djson(res)
     step("link https como <a class=msglink>",
          ok and d.get("https") and d.get("httpsText") == "https://example.com/pagina",
@@ -299,7 +305,7 @@ def main():
 
     # ============ 2. imagen inline por extensión =====================
     print("→ paso2 imagen inline")
-    ok, res, log = shot(a.base + "/", SHOTS / "w35-3-img.png", js=JS_IMG)
+    ok, res, log = shot(a.base + "/app", SHOTS / "w35-3-img.png", js=JS_IMG)
     d = djson(res)
     step("URL de imagen → <img class=linkimg> cargada",
          ok and d.get("img") and d.get("loaded") and
@@ -308,7 +314,7 @@ def main():
 
     # ============ 3. tarjeta de portada ==============================
     print("→ paso3 tarjeta de portada")
-    ok, res, log = shot(a.base + "/", SHOTS / "w35-4-card.png", js=JS_CARD)
+    ok, res, log = shot(a.base + "/app", SHOTS / "w35-4-card.png", js=JS_CARD)
     d = djson(res)
     step("tarjeta .linkcard con el título del sitio",
          ok and d.get("card") and "Foxinix" in (d.get("title") or "") and
@@ -318,7 +324,7 @@ def main():
     # ============ 4b. la URL del gif en el texto =====================
     if up:
         print("→ paso4b gif pegado en el texto")
-        ok, res, log = shot(a.base + "/", SHOTS / "w35-5-gif.png", js=JS_MEDIA)
+        ok, res, log = shot(a.base + "/app", SHOTS / "w35-5-gif.png", js=JS_MEDIA)
         d = djson(res)
         step("URL del gif en texto → <img> cargada",
              ok and d.get("img") and d.get("loaded") and "/media/file/" in d.get("src", ""),

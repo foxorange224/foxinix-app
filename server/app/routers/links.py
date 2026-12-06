@@ -149,7 +149,10 @@ def _fetch(client: httpx.Client, url: str, depth: int = 0) -> dict[str, Any]:
                     raise HTTPException(400, "Redirección no permitida")
                 return _fetch(client, nxt, depth + 1)
             if r.status_code >= 400:
-                raise HTTPException(502, "La página respondió con error")
+                # W123: 4xx y no 502. Cloudflare intercepta los 5xx con su
+                # propia página (sin ACAO) y el navegador reporta un error
+                # CORS engañoso; un 422 conserva el JSON y el CORS.
+                raise HTTPException(422, "La página respondió con error")
             final = str(r.url)
             ctype = (r.headers.get("content-type") or "").lower()
             if ctype.startswith("image/"):
@@ -165,7 +168,9 @@ def _fetch(client: httpx.Client, url: str, depth: int = 0) -> dict[str, Any]:
                 if len(buf) > MAX_BYTES:
                     break
     except httpx.HTTPError:
-        raise HTTPException(502, "No se pudo leer la página")
+        # W123: mismo motivo que el 422 de arriba: los 5xx de este
+        # endpoint son fallos esperados de la web remota, no del server.
+        raise HTTPException(422, "No se pudo leer la página")
     prev = _parse_html(buf.decode("utf-8", "replace"), final)
     prev["type"] = "page"
     prev["url"] = final
