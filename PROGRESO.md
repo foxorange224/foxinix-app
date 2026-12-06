@@ -1,7 +1,7 @@
 # PROGRESO — Foxinix app nativa (NativeScript 9 + Vue) + web
 
 Última actualización: 2026-12-06
-Rama: `main` (W118: el redirect de /chat solo atrapa el segmento exacto)
+Rama: `main` (W119: salto a respuestas antiguas con ventana `around`)
 
 ## Estado de los hits (W-números)
 
@@ -14,6 +14,7 @@ Rama: `main` (W118: el redirect de /chat solo atrapa el segmento exacto)
 | W115 | Política de contraseñas visible y coherente (web + nativa) | `dc3ac38` + `d4f9df3` + `5e903d5` | 24 PASS backend + 12 PASS frontend + 18 PASS nativa | verde (release); capturas canceladas por emulador colgado |
 | W116 | El “Ausente” automático no sobrevive al cierre de la app | `c94572c` | `server/tests/auto_presence_test.py` (auto, manual y dos pestañas) | desplegado y verificado en producción el 2026-11-22; Firefox headless sin errores JS |
 | W118 | El redirect de `/chat` solo atrapa el segmento exacto o sus subrutas; `/chatter`, `/chats` y `/chatmost` ya no se convierten en `/appter`, `/apps` y `/appmost`. Conserva subruta y query | `09267d0` | `tests/w118_landing_redirect_test.py` (17 PASS / 0 FAIL) | desplegado y verificado en local (8844) y público (Firefox headless: `/chat/user/1?m=5` → `/app/user/1?m=5`; `/chatter` sigue en 404) |
+| W119 | Salto a una respuesta no cargada: el endpoint de mensajes acepta `around=<id>` y devuelve una ventana de contexto centrada; el cliente la fusiona, amplía la ventana renderizada, hace scroll y resalta. Si el citado no existe, avisa en vez de fallar en silencio. El salto ya no lo deshace el auto-scroll al final | `765f308` | `tests/w119_around_test.py` (11 PASS / 0 FAIL) | desplegado; verificado en Firefox headless contra un grupo desechable de 52 mensajes: antes 50 cargados sin el primero, tras el clic 52 cargados, mensaje renderizado, `.flash` y en viewport |
 
 Web (landing):
 - Mejoras al sitio público: og.png versión `?v=20261119`, sección "Novedades de Foxinix", copyright automático ya en app.js | `97bf422 feat(web): mejoras al sitio público (landing)`
@@ -91,7 +92,7 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 - `README.md`, `docs/API.md`, `PROGRESO.md` (este archivo)
 
 ## Próxima acción inmediata
-1. W119: soporte `around` en el endpoint de mensajes y salto a respuestas no cargadas.
+1. W120: arranque no bloqueante; las vistas previas pasan a segundo plano.
 2. Sincronizar el espejo `Foxinix-main` cuando se vaya a publicar (sigue en W106).
 3. Publicar v0.2.6 solo cuando el usuario lo pida.
 4. W112 sigue bloqueado por WebRTC nativo.
@@ -111,3 +112,15 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
   `http://127.0.0.1:8844` y `https://foxinix.qzz.io`.
 - Firefox headless confirmó `/chat/user/1?m=5` → `/app/user/1?m=5`;
   `/chatter` permanece en 404.
+
+## Despliegue W119 (2026-12-06)
+- `server/app/routers/chats.py` copiado a `/home/FoxOrange/chat-server/app/routers/chats.py`
+  y `chat-server` reiniciado. El endpoint público ya devuelve la ventana
+  `around` (probado con `nsprobe` y el grupo 99).
+- El frontend se sirve directo desde `landing/static`; el BUILD_ID cambia
+  solo y no hizo falta copiar nada.
+- Verificación real en Firefox headless: grupo desechable de 52 mensajes,
+  el primero citado por el último. Antes del clic el store tenía 50
+  mensajes sin el citado; después, 52, `.msg[data-mid]` renderizado,
+  clase `.flash` y el mensaje dentro del viewport. El grupo se eliminó
+  con `/leave` al terminar.
