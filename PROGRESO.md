@@ -1,7 +1,7 @@
 # PROGRESO — Foxinix app nativa (NativeScript 9 + Vue) + web
 
 Última actualización: 2026-12-06
-Rama: `main` (W121: home sin chat condicional; panel de info cerrado)
+Rama: `main` (W122: audio Ogg → WAV → MP3; W123: link-preview 422 con CORS)
 
 ## Estado de los hits (W-números)
 
@@ -17,6 +17,8 @@ Rama: `main` (W121: home sin chat condicional; panel de info cerrado)
 | W119 | Salto a una respuesta no cargada: el endpoint de mensajes acepta `around=<id>` y devuelve una ventana de contexto centrada; el cliente la fusiona, amplía la ventana renderizada, hace scroll y resalta. Si el citado no existe, avisa en vez de fallar en silencio. El salto ya no lo deshace el auto-scroll al final | `765f308` | `tests/w119_around_test.py` (11 PASS / 0 FAIL) | desplegado; verificado en Firefox headless contra un grupo desechable de 52 mensajes: antes 50 cargados sin el primero, tras el clic 52 cargados, mensaje renderizado, `.flash` y en viewport |
 | W120 | El arranque se revela en cuanto están los chats y la conversación pedida; gente, bloqueos y fotos de la lista pasan a segundo plano. Ya no se espera hasta 3 s por `warmPreviews()` ni aparece “Cargando vista previas…” | `ac4fa5e` | verificación real en Firefox headless | desplegado; fases observadas `session → chats → ready` y overlay fuera en menos de 1 s; con deep link a grupo, `activeChat` abierto y `activeLoaded=true` antes de revelar; `people` cargó después en segundo plano |
 | W121 | El centro sin chat ya no muestra siempre Personas: con amigos o solicitudes, Personas sigue siendo el inicio; sin ningún contacto aparece el onboarding “Elegí un chat para empezar” con botón **Nuevo chat**. Mientras `/people` carga no se muestra el onboarding a ciegas. El panel de info arranca cerrado (antes se autoabría en pantallas >1100px) | `5486b4d` | `tests/w27_ui_test.py` (40 PASS / 0 FAIL) | desplegado (frontend servido directo); verificado en Firefox headless en la app pública: cuenta nueva sin contactos → `.empty-pane`; `nsprobe` (1 amigo, 26 chats) → `.people-pane`; el botón de info abre el panel |
+| W122 | Notas de voz mudas en Mypal: un flag persistente de “Ogg roto” hacía pedir WAV directamente y ese navegador puede no traer decodificador WAV. Ahora Ogg se prueba siempre, sin banderas persistentes; el error de cada elemento encadena Ogg → WAV → MP3 (probando MP3 aunque `canPlayType` diga que no) y, si todo falla, muestra un aviso claro sin repetir formatos | `c9b9398` | `tests/w122_audio_test.py` (6 PASS / 0 FAIL); `tests/w53_test.py` actualizado (6 PASS / 0 FAIL) | frontend servido directo; verificado en la app pública con la nota de voz 697 de `nsprobe` y `media.wave.enabled=false`: reproduce `audio/ogg`, 1,2 s, sin error |
+| W123 | El fallo de `link-preview` se reportaba como CORS: el backend devolvía 502 por una web remota caída y Cloudflare reemplazaba la respuesta con su 502 sin ACAO. Los fallos esperados (remoto 4xx/5xx, timeout, error de red) ahora devuelven 422 JSON y conservan CORS; el 200 no cambia | `3af201e` | `tests/w35_test.py` (fallo remoto → 422) | backend desplegado; verificado en público: `https://chat.deepseek.com/` y `http://httpbin.org/delay/10` → 422 con `access-control-allow-origin: https://foxinix.qzz.io`; `https://example.com/` → 200 |
 
 Web (landing):
 - Mejoras al sitio público: og.png versión `?v=20261119`, sección "Novedades de Foxinix", copyright automático ya en app.js | `97bf422 feat(web): mejoras al sitio público (landing)`
@@ -94,11 +96,13 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 - `README.md`, `docs/API.md`, `PROGRESO.md` (este archivo)
 
 ## Próxima acción inmediata
-1. W122: PWA; después W123 (fuente única del frontend) y W124
+1. W124: PWA; después W125 (fuente única del frontend) y W126
    (configuración local/producción: hoy `API_BASE` está fijo a producción).
-2. Sincronizar el espejo `Foxinix-main` cuando se vaya a publicar (sigue en W106).
-3. Publicar v0.2.6 solo cuando el usuario lo pida.
-4. W112 sigue bloqueado por WebRTC nativo.
+2. Pedir al usuario que pruebe una nota de voz en Mypal real (W122); el
+   fix ya está en la web pública y verificado en Firefox headless.
+3. Sincronizar el espejo `Foxinix-main` cuando se vaya a publicar (sigue en W106).
+4. Publicar v0.2.6 solo cuando el usuario lo pida.
+5. W112 sigue bloqueado por WebRTC nativo.
 
 ## Despliegue W116 (2026-11-22)
 - Backend copiado a `/home/FoxOrange/chat-server/app/` y `chat-server` reiniciado;
@@ -154,3 +158,45 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
   API en 8899): 40 PASS / 0 FAIL. El test usa selectores actuales
   (“Info del usuario/grupo”, botón “Editar perfil”) y acepta las
   secciones nuevas del info (enlace de invitación).
+
+## W122 (2026-12-06)
+- La nota de voz 697 del reporte (chat 98, `nsprobe`) es un MP3 de 1,2 s.
+  El navegador del usuario ya tenía `fm.mc.audio/ogg-vorbis=1` de una
+  sesión anterior y `audioFallbackFmt()` pedía `?fmt=wav` sin probar Ogg;
+  si Mypal no trae decodificador WAV (`media.wave.enabled=false`), el
+  `<audio>` quedaba en error 4 y no sonaba.
+- `landing/static/js/mediadl.js`: se elimina el flag persistente
+  `OGG_FAIL_KEY`/`markOggBroken`; `audioFallbackFmt()` devuelve `ogg`
+  siempre y `needsCompat()` deja de descartar MP3/AAC por `canPlayType`
+  (el evento error es la señal fiable).
+- `landing/static/js/views/components/MessageRow.js`: cadena por elemento
+  Ogg → WAV → MP3 con memoria de formatos intentados (sin bucles), sin
+  reutilizar blobs del formato que falló y con toast “No se pudo
+  reproducir la nota de voz/audio” si no queda ninguno.
+- `tests/w122_audio_test.py` (nuevo): Ogg con el flag viejo + WAV
+  deshabilitado → Ogg; Ogg deshabilitado → WAV; Ogg y WAV deshabilitados
+  → MP3. 6 PASS / 0 FAIL contra el servidor combinado local.
+- `tests/w53_test.py` actualizado: usa `/app`, `media.ogg.enabled=false`
+  para forzar el paso a WAV y ya no depende del flag persistente.
+  6 PASS / 0 FAIL.
+- Verificación pública en Firefox headless (BUILD_ID nuevo, sin reiniciar
+  landing-server): con `media.wave.enabled=false` y ambos flags puestos,
+  la nota 697 reproduce `audio/ogg`, `dur=1.2`, `err=0`.
+
+## W123 (2026-12-06)
+- Cloudflare devuelve su propia página 502 (text/plain, sin ACAO) cuando
+  el origen responde 5xx; por eso el navegador reportaba un CORS faltante
+  al previsualizar `https://chat.deepseek.com/` (el backend recibía 403
+  de esa web y lanzaba `HTTPException(502)`).
+- `server/app/routers/links.py`: los fallos esperados de la web remota
+  (status ≥ 400 y `httpx.HTTPError`) ahora son `422` JSON. Los 4xx sí
+  conservan los headers CORS de FastAPI a través de Cloudflare.
+- `tests/w35_test.py`: nuevo caso “unfurl remoto 404 → 422 (4xx, no
+  502)”; el resto del endpoint sigue igual (200 página/imagen, 400
+  esquema, 401 sin token, 429 rate limit).
+- Backend copiado a `/home/FoxOrange/chat-server/app/routers/links.py` y
+  `chat-server` reiniciado (`/api/health` OK).
+- Verificado en público con `Origin: https://foxinix.qzz.io`:
+  `https://chat.deepseek.com/` → 422; `http://httpbin.org/delay/10` →
+  422; ambos con `access-control-allow-origin`; `https://example.com/`
+  → 200 con tarjeta.
