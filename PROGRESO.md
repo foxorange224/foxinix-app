@@ -1,7 +1,7 @@
 # PROGRESO — Foxinix app nativa (NativeScript 9 + Vue) + web
 
 Última actualización: 2026-12-06
-Rama: `main` (W119: salto a respuestas antiguas con ventana `around`)
+Rama: `main` (W120: arranque no bloqueante; vistas previas en segundo plano)
 
 ## Estado de los hits (W-números)
 
@@ -15,6 +15,7 @@ Rama: `main` (W119: salto a respuestas antiguas con ventana `around`)
 | W116 | El “Ausente” automático no sobrevive al cierre de la app | `c94572c` | `server/tests/auto_presence_test.py` (auto, manual y dos pestañas) | desplegado y verificado en producción el 2026-11-22; Firefox headless sin errores JS |
 | W118 | El redirect de `/chat` solo atrapa el segmento exacto o sus subrutas; `/chatter`, `/chats` y `/chatmost` ya no se convierten en `/appter`, `/apps` y `/appmost`. Conserva subruta y query | `09267d0` | `tests/w118_landing_redirect_test.py` (17 PASS / 0 FAIL) | desplegado y verificado en local (8844) y público (Firefox headless: `/chat/user/1?m=5` → `/app/user/1?m=5`; `/chatter` sigue en 404) |
 | W119 | Salto a una respuesta no cargada: el endpoint de mensajes acepta `around=<id>` y devuelve una ventana de contexto centrada; el cliente la fusiona, amplía la ventana renderizada, hace scroll y resalta. Si el citado no existe, avisa en vez de fallar en silencio. El salto ya no lo deshace el auto-scroll al final | `765f308` | `tests/w119_around_test.py` (11 PASS / 0 FAIL) | desplegado; verificado en Firefox headless contra un grupo desechable de 52 mensajes: antes 50 cargados sin el primero, tras el clic 52 cargados, mensaje renderizado, `.flash` y en viewport |
+| W120 | El arranque se revela en cuanto están los chats y la conversación pedida; gente, bloqueos y fotos de la lista pasan a segundo plano. Ya no se espera hasta 3 s por `warmPreviews()` ni aparece “Cargando vista previas…” | `ac4fa5e` | verificación real en Firefox headless | desplegado; fases observadas `session → chats → ready` y overlay fuera en menos de 1 s; con deep link a grupo, `activeChat` abierto y `activeLoaded=true` antes de revelar; `people` cargó después en segundo plano |
 
 Web (landing):
 - Mejoras al sitio público: og.png versión `?v=20261119`, sección "Novedades de Foxinix", copyright automático ya en app.js | `97bf422 feat(web): mejoras al sitio público (landing)`
@@ -92,7 +93,7 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 - `README.md`, `docs/API.md`, `PROGRESO.md` (este archivo)
 
 ## Próxima acción inmediata
-1. W120: arranque no bloqueante; las vistas previas pasan a segundo plano.
+1. W121: panel de info cerrado por defecto y empty state de escritorio sin chat.
 2. Sincronizar el espejo `Foxinix-main` cuando se vaya a publicar (sigue en W106).
 3. Publicar v0.2.6 solo cuando el usuario lo pida.
 4. W112 sigue bloqueado por WebRTC nativo.
@@ -124,3 +125,14 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
   mensajes sin el citado; después, 52, `.msg[data-mid]` renderizado,
   clase `.flash` y el mensaje dentro del viewport. El grupo se eliminó
   con `/leave` al terminar.
+
+## Despliegue W120 (2026-12-06)
+- Solo frontend (`landing/static`), servido directo por `landing-server`;
+  el BUILD_ID cambió solo.
+- Firefox headless con `nsprobe`: `session → chats → ready` y overlay
+  retirado en ~0,6 s desde que el script empezó a observar; la lista de
+  26 chats ya estaba y `people` seguía en `null` (se cargó después, en
+  segundo plano, en ~0,7 s).
+- Deep link `/app/group/135150274588`: al retirarse el overlay,
+  `activeChat=99` y `activeLoaded=true`.
+- `node --check` sobre `chat-shell.js` sin errores.
