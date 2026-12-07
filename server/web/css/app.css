@@ -5545,93 +5545,248 @@ body { font-size: calc(0.9375rem * var(--fs)); }
 }
 .bubble.gif .b-media, .bubble.gif .b-img { border-radius: 12px; }
 
-/* ---- W36c: reproductor PROPIO de video ---- */
-.b-video { position: relative; cursor: pointer; }
+/* ---- W36c: reproductor PROPIO de video (estilo WhatsApp, limpio y moderno) ---- */
+.b-video {
+  position: relative;
+  cursor: pointer;
+  margin: 2px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+}
+.b-vid {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  max-height: 340px;
+  border-radius: 10px;
+  background: #000;
+  /* Sin controles nativos del navegador - solo nuestros controles personalizados */
+}
+
+/* Botón de play/pause centrado - estilo moderno */
 .v-center {
   position: absolute;
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
-  width: 56px; height: 56px;
+  width: 72px; height: 72px;
   border: 0;
   border-radius: 50%;
-  background: rgba(0, 0, 0, .55);
+  background: rgba(0, 0, 0, .65);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: opacity .2s;
+  transition: all .15s ease;
+  opacity: 1;
+  z-index: 2;
+  box-shadow: 0 4px 12px rgba(0,0,0,.4);
 }
-.v-center:hover { background: rgba(0, 0, 0, .75); }
+.v-center .ic {
+  width: 32px; height: 32px;
+  /* Desplazar ligeramente a la izquierda para compensar la forma del triángulo de play */
+  transform: translateX(2px);
+}
+.v-center:hover {
+  background: rgba(0, 0, 0, .85);
+  transform: translate(-50%, -50%) scale(1.05);
+}
+.v-center:active {
+  transform: translate(-50%, -50%) scale(.95);
+}
+
+/* Barra de controles inferior - solo se muestra al interactuar */
 .v-bar {
   position: absolute;
   left: 0; right: 0; bottom: 0;
   display: flex;
   align-items: center;
-  padding: 6px 8px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, .75));
+  padding: 8px 10px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .85));
   color: #fff;
-  transition: opacity .2s;
+  opacity: 0;
+  transition: opacity .25s ease;
+  pointer-events: none;
+  z-index: 3;
+}
+.b-video:hover .v-bar,
+.b-video:not(.vhide) .v-bar {
+  opacity: 1;
+  pointer-events: auto;
 }
 .v-btn {
-  width: 28px; height: 28px;
+  width: 32px; height: 32px;
   padding: 0;
   border: 0;
-  background: none;
+  background: rgba(255,255,255,.15);
   color: #fff;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex: none;
+  transition: background .15s ease;
 }
-.v-fs { margin-right: 6px; }        /* pantalla completa: abajo IZQUIERDA */
-/* W43: el volumen abre un pop-up VERTICAL por encima del botón — en
-   videos angostos el slider horizontal no cabía en la barra. La hora
-   se desvanece al abrirlo (transition sobre .v-time, W37d). */
+.v-btn:hover { background: rgba(255,255,255,.35); }
+.v-btn:active { background: rgba(255,255,255,.25); }
+.v-btn .ic { width: 18px; height: 18px; }
+.v-fs { margin-right: 8px; }
+
+/* Tiempo actual / duración */
+.v-time {
+  font-size: 0.75rem;
+  margin: 0 10px;
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+/* Barra de progreso (seek bar) */
+.v-seek {
+  flex: 1;
+  height: 4px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  background: rgba(255,255,255,.2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.v-seek i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width .1s linear;
+}
+
+/* Popup de volumen (vertical, arriba del botón) */
 .v-vol {
   position: absolute;
-  right: 6px;
-  bottom: 44px;
+  right: 8px;
+  bottom: 46px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 8px 6px 4px;
-  background: rgba(0, 0, 0, .8);
-  border-radius: 12px;
+  padding: 8px;
+  background: rgba(0, 0, 0, .85);
+  border-radius: 10px;
+  z-index: 4;
+  transition: opacity .2s ease, transform .2s ease;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
 }
-/* caja fija: el input gira dentro y el layout no se ensancha */
-.v-vol-vt { position: relative; display: block; width: 20px; height: 64px; }
+.v-vol.v-vol-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.v-vol-vt {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 80px;
+}
 .v-vol-vt .v-slider {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 64px;
-  margin: 0;
-  transform: translate(-50%, -50%) rotate(-90deg);  /* arriba = más alto */
-}
-.v-vol .v-btn { margin-top: 4px; }
-.v-slider {
-  -moz-appearance: none;
-  appearance: none;
-  width: 72px;
+  top: 50%; left: 50%;
+  width: 80px;
   height: 4px;
-  margin: 0 6px 0 2px;
-  background: rgba(255, 255, 255, .35);
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  background: rgba(255,255,255,.3);
   border-radius: 2px;
   cursor: pointer;
 }
-.v-slider::-moz-range-thumb {
-  -moz-appearance: none;
+.v-vol-vt .v-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
   appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 12px; height: 12px;
   border: 0;
   border-radius: 50%;
   background: #fff;
   cursor: pointer;
 }
-/* W37d: video con mime/decodificación rota → aviso claro con icono */
+.v-vol-vt .v-slider::-moz-range-thumb {
+  -moz-appearance: none;
+  appearance: none;
+  width: 12px; height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+}
+.v-vol .v-btn {
+  margin-top: 6px;
+  width: 28px; height: 28px;
+}
+
+/* Meta (estado de descarga, etc.) */
+.v-meta {
+  position: absolute;
+  right: 8px;
+  bottom: 48px;
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .65);
+  color: #fff;
+  font-size: 0.75rem;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.v-meta .tick, .v-meta .b-time { color: #fff; }
+
+/* Ocultar controles tras 1s de inactividad reproduciendo */
+.b-video.vhide .v-center,
+.b-video.vhide .v-bar,
+.b-video.vhide .v-meta { opacity: 0; pointer-events: none; }
+
+/* En pantalla completa */
+.b-video:fullscreen {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: #000;
+  z-index: 1000;
+}
+.b-video:fullscreen .b-vid {
+  width: 100%; height: 100%;
+  max-width: none; max-height: none;
+  border-radius: 0;
+  object-fit: contain;
+}
+.b-video:fullscreen .v-bar { bottom: 0; }
+
+/* Marco reservado (vbox) - sin aspect-ratio en FF78 */
+.b-video.vbox {
+  width: 360px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #000;
+}
+.b-video.vbox > .b-vid {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%; height: 100%;
+  max-width: none; max-height: none;
+  margin: 0;
+  object-fit: contain;
+}
+
+/* Video con error */
 .v-err {
   display: flex;
   align-items: center;
@@ -5648,73 +5803,31 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   animation: modal-in .15s ease-out;
 }
 .v-err .ic { width: 28px; height: 28px; margin-bottom: 8px; color: var(--warn, #e0a800); }
-.v-time {
-  font-size: 0.75rem;
-  margin-right: 8px;
-  flex: none;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+
+/* Ocultar controles nativos del video en todos los navegadores */
+.b-vid::-webkit-media-controls {
+  display: none !important;
 }
-.v-seek {
-  flex: 1;
-  height: 14px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  background: rgba(255, 255, 255, .25);
-  border-radius: 2px;
+.b-vid::-webkit-media-controls-enclosure {
+  display: none !important;
 }
-.v-seek i {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--accent);
+.b-vid::-webkit-media-controls-panel {
+  display: none !important;
 }
-.v-meta {
-  position: absolute;
-  right: 8px;
-  bottom: 44px;
-  margin: 0;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, .55);
-  color: #fff;
-  z-index: 3;
-  transition: opacity .2s;
+.b-vid::-webkit-media-controls-play-button {
+  display: none !important;
 }
-.v-meta .tick, .v-meta .b-time { color: #fff; }
-/* 1 s de inactividad reproduciendo → los controles desaparecen */
-.b-video.vhide .v-center,
-.b-video.vhide .v-bar,
-.b-video.vhide .v-meta { opacity: 0; pointer-events: none; }
-/* con video, la hora/palomitas de fuera NO se duplican (viven dentro);
-   el control de descarga (b-dl-state) SÍ queda visible debajo. */
-.bubble.vid > .b-meta > .b-time,
-.bubble.vid > .b-meta > .tick { display: none; }
-/* W43: en pantalla completa el marco ocupa TODA la pantalla y el video
-   se ajusta a ella (object-fit: contain, sin redondeo). El marco es
-   position:fixed (UA o esta regla) y las medidas son explícitas para
-   que height:100% del video tenga contra qué resolverse. */
-.b-video:fullscreen {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw !important;
-  height: 100dvh !important;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  border-radius: 0;
-  overflow: visible;
-  background: #000;
+.b-vid::-webkit-media-controls-current-time-display {
+  display: none !important;
 }
-.b-video:fullscreen .b-vid {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  border-radius: 0;
-  object-fit: contain;
+.b-vid::-webkit-media-controls-time-remaining-display {
+  display: none !important;
+}
+.b-vid::-webkit-media-controls-timeline {
+  display: none !important;
+}
+.b-vid::-webkit-media-controls-volume-slider {
+  display: none !important;
 }
 
 /* ---- W36c: audio adjunto con player propio (play, barra, hora, velocidad) ---- */
