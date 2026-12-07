@@ -2394,12 +2394,8 @@ export const ChatShell = {
       '<aside class="sidebar" v-if="!store.wallPanelOpen">' +
         '<header class="side-head">' +
           '<svg class="side-logo side-logo-word" viewBox="0 0 500 200" role="img" aria-label="Foxinix"><use href="#i-logo-word"></use></svg>' +
-          '<svg class="side-logo-mark" aria-hidden="true"><use href="#i-logo-mark"></use></svg>' +
           '<span class="side-title">{{ store.showArchived ? t(\'Archivados\') : t(\'Chats\') }}</span>' +
           '<span class="ws-dot" v-if="store.ws !== \'on\'" :title="wsLabel"></span>' +
-          '<button class="icon-btn side-new" type="button" :title="t(\'Nuevo chat\')" @click="startNewChat">' +
-            '<svg class="ic"><use href="#i-plus"></use></svg>' +
-          '</button>' +
           /* W54: perfil a mano en móvil (el panel de usuario de abajo se
              oculta para dejarle el lugar a la barra inferior). */
           '<button class="icon-btn mobile-me" type="button" :title="t(\'Tu perfil\')" ' +
@@ -2412,6 +2408,9 @@ export const ChatShell = {
           /* W19: contraer el sidebar (el hamburger del chat lo devuelve).
              Va DESPUÉS del ＋: los tests (y el ojo) dan por sentado que el
              primer .icon-btn del header es "Nuevo chat". */
+          '<button class="icon-btn side-new" type="button" :title="t(\'Nuevo chat\')" @click="startNewChat">' +
+            '<svg class="ic"><use href="#i-plus"></use></svg>' +
+          '</button>' +
           '<button class="icon-btn side-fold" type="button" :title="t(\'Contraer menú\')" ' +
             '@click="toggleSide">' +
             '<svg class="ic"><use href="#i-fold"></use></svg>' +
