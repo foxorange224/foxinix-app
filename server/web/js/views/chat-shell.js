@@ -157,6 +157,69 @@ export const ChatShell = {
     let holdFired = false;     /* el clic al soltar ya no reenvía */
     let spoilOnce = false;     /* spoiler de UN solo envío (long-press) */
     const rootEl = Vue.ref(null);     // W11: raíz p/ drag & drop de archivos
+    /* ---------- visor de texto (archivos de texto con syntax highlighting) ---------- */
+    const textViewerOpen = Vue.ref(false);
+    const textViewerContent = Vue.ref('');
+    const textViewerName = Vue.ref('');
+    const textViewerMime = Vue.ref('');
+    const textViewerSize = Vue.ref(0);
+    const textViewerLang = Vue.ref('');   // '' = auto-detectar
+    const textViewerFullscreen = Vue.ref(false);
+
+    /* W: abrir el visor de texto para un archivo adjunto de texto. */
+    const openTextViewer = async function ({ url, orig, name, mime, size }) {
+      textViewerName.value = name || t('archivo');
+      textViewerMime.value = mime || 'text/plain';
+      textViewerSize.value = size || 0;
+      textViewerLang.value = '';
+      textViewerOpen.value = true;
+      /* Cargar el contenido del archivo. */
+      try {
+        const res = await fetch(url, { credentials: 'include' });
+        if (res.ok) {
+          const text = await res.text();
+          textViewerContent.value = text;
+        } else {
+          textViewerContent.value = t('No se pudo cargar el contenido del archivo.');
+        }
+      } catch (e) {
+        textViewerContent.value = t('Error al cargar el archivo.');
+        toastErr(e, t('No se pudo abrir el archivo de texto'));
+      }
+    };
+    /* W: renderizar Markdown a HTML básico (sin dependencias externas). */
+    const renderMarkdown = function (md) {
+      if (!md) return '';
+      let html = md
+        /* escapar HTML básico */
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        /* bloques de código */
+        .replace(/```(\w+)?\n([\s\S]*?)\n```/g, '<pre><code>$2</code></pre>')
+        /* código en línea */
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        /* encabezados */
+        .replace(/^### (.*$)/gm, '<h3>$1</h3>')
+        .replace(/^## (.*$)/gm, '<h2>$1</h2>')
+        .replace(/^# (.*$)/gm, '<h1>$1</h1>')
+        /* negrita */
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        /* itálica */
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        /* enlaces */
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+        /* citas */
+        .replace(/^> (.*$)/gm, '<blockquote>$1</blockquote>')
+        /* listas desordenadas */
+        .replace(/^- (.*$)/gm, '<li>$1</li>')
+        .replace(/(<li>.*<\/li>\n?)/g, '<ul>$1</ul>')
+        /* saltos de línea */
+        .replace(/\n\n/g, '</p><p>')
+        .replace(/\n/g, '<br>');
+      if (html.indexOf('<li>') >= 0) {
+        html = html.replace(/<ul>(<li>.*<\/li>)<\/ul>/s, '<ul>$1</ul>');
+      }
+      return '<p>' + html + '</p>';
+    };
     /* W27h: al (re)montar la pantalla principal, el "Cargando…" del
        arranque cubre la carga de chats, gente y mensajes iniciales. */
     store.booting = true;
@@ -2384,6 +2447,10 @@ export const ChatShell = {
       goPeople, closePeople, toggleArchived, goArchived, peopleActive, reqCount,
       /* W54: barra inferior y menú ⋮ de la cabecera en móvil */
       mobileChats, chatMore,
+      /* W: visor de texto */
+      textViewerOpen, textViewerContent, textViewerName, textViewerMime,
+      textViewerSize, textViewerLang, textViewerFullscreen,
+      openTextViewer, renderMarkdown,
     };
   },
   template:
@@ -2615,6 +2682,7 @@ export const ChatShell = {
               '@upcancel="onUpCancel" @upretry="onUpRetry" ' +
               '@scrolltoreply="jumpToReply" ' +
               '@menu="msgMenu($event.ev, $event.row)" ' +
+              '@viewText="openTextViewer" ' +
               '@contextmenu.prevent="msgMenu($event, r)"></message-row>' +
           '</template>' +
           '<transition name="typ">' +
@@ -3042,5 +3110,43 @@ export const ChatShell = {
       '</div>' +
       /* W58: onboarding de permisos a pantalla completa. */
       '<permission-gate></permission-gate>' +
+      /* W: visor de texto para archivos adjuntos de texto. */
+      '<div v-if="textViewerOpen" class="text-viewer" @click.self="textViewerOpen = false">' +
+        '<div class="tv-modal" :class="{ fullscreen: textViewerFullscreen }" @click.stop>' +
+          '<header class="tv-header">' +
+            '<span class="tv-name">{{ textViewerName }}</span>' +
+            '<span class="tv-meta">{{ fmtSize(textViewerSize) }} · {{ textViewerMime }}</span>' +
+            '<div class="tv-toolbar">' +
+              '<select class="tv-lang-select" v-model="textViewerLang" @change="textViewerLang = $event.target.value">' +
+                '<option value="">Auto-detectar</option>' +
+                '<option value="text">Texto plano</option>' +
+                '<option value="markdown">Markdown</option>' +
+                '<option value="python">Python</option>' +
+                '<option value="javascript">JavaScript</option>' +
+                '<option value="json">JSON</option>' +
+                '<option value="html">HTML</option>' +
+                '<option value="css">CSS</option>' +
+                '<option value="java">Java</option>' +
+                '<option value="cpp">C++</option>' +
+                '<option value="c">C</option>' +
+                '<option value="sql">SQL</option>' +
+                '<option value="shell">Shell</option>' +
+                '<option value="go">Go</option>' +
+                '<option value="rust">Rust</option>' +
+              '</select>' +
+              '<button class="tv-fullscreen" type="button" :title="textViewerFullscreen ? t(\'Salir de pantalla completa\') : t(\'Pantalla completa\')" @click="textViewerFullscreen = !textViewerFullscreen">' +
+                '<svg class="ic ic-sm"><use :href="textViewerFullscreen ? \'#i-collapse\' : \'#i-expand\'"></use></svg>' +
+              '</button>' +
+              '<button class="tv-close" type="button" :title="t(\'Cerrar\')" @click="textViewerOpen = false">' +
+                '<svg class="ic ic-sm"><use href="#i-x"></use></svg>' +
+              '</button>' +
+            '</div>' +
+          '</header>' +
+          '<div class="tv-content">' +
+            '<div v-if="textViewerLang === \'markdown\'" class="md-content" v-html="renderMarkdown(textViewerContent)"></div>' +
+            '<pre v-else class="hljs"><code v-text="textViewerContent"></code></pre>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
     '</div>',
 };

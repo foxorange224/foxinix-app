@@ -1654,6 +1654,146 @@ audio.b-audio { display: none; }
 .send-btn.holding .send-fill { animation: sendhold 3s linear forwards; }
 @keyframes sendhold { to { transform: scaleX(1); } }
 
+/* W: botón para abrir el visor de texto en archivos adjuntos de texto. */
+.ic-view-text {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--panel2);
+  color: var(--t2);
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.ic-view-text:hover { background: var(--accent); color: var(--on-accent); }
+.ic-view-text .ic { width: 16px; height: 16px; }
+
+/* ---------- visor de texto (W: archivos de texto con syntax highlighting) ---------- */
+.text-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, .6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.text-viewer .tv-modal {
+  width: min(90vw, 1200px);
+  height: min(85vh, 800px);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-float);
+  animation: modal-in .15s ease-out;
+}
+.text-viewer .tv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+  background: var(--panel2);
+}
+.text-viewer .tv-name {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--t1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.text-viewer .tv-meta {
+  font-size: 0.75rem;
+  color: var(--t2);
+  margin-left: 10px;
+  flex: none;
+}
+.text-viewer .tv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.text-viewer .tv-lang-select {
+  min-width: 140px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--t1);
+  font-size: 0.8125rem;
+}
+.text-viewer .tv-close {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: none;
+  color: var(--t2);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.text-viewer .tv-close:hover { background: var(--panel2); color: var(--t1); }
+.text-viewer .tv-fullscreen {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: none;
+  color: var(--t2);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.text-viewer .tv-fullscreen:hover { background: var(--panel2); color: var(--t1); }
+.text-viewer .tv-content {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--t1);
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+/* Syntax highlighting básico (clases de highlight.js) */
+.text-viewer .hljs { display: block; overflow-x: auto; padding: 0.5em; background: var(--bg); color: var(--t1); }
+.text-viewer .hljs-keyword, .text-viewer .hljs-built_in { color: #c678dd; }
+.text-viewer .hljs-string { color: #98c379; }
+.text-viewer .hljs-comment, .text-viewer .hljs-quote { color: #5c6370; font-style: italic; }
+.text-viewer .hljs-function { color: #61afef; }
+.text-viewer .hljs-title, .text-viewer .hljs-section { color: #61afef; }
+.text-viewer .hljs-number, .text-viewer .hljs-regexp { color: #d19a66; }
+.text-viewer .hljs-attr, .text-viewer .hljs-attribute { color: #d19a66; }
+.text-viewer .hljs-class, .text-viewer .hljs-type { color: #e5c07b; }
+.text-viewer .hljs-tag, .text-viewer .hljs-name { color: #e06c75; }
+.text-viewer .hljs-operator, .text-viewer .hljs-punctuation { color: #56b6c2; }
+.text-viewer .hljs-meta { color: #c678dd; }
+/* Markdown renderizado básico */
+.text-viewer .md-content h1, .text-viewer .md-content h2, .text-viewer .md-content h3 {
+  color: var(--t0);
+  margin-top: 1.2em;
+  margin-bottom: 0.6em;
+  font-weight: 600;
+}
+.text-viewer .md-content h1 { font-size: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3em; }
+.text-viewer .md-content h2 { font-size: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3em; }
+.text-viewer .md-content h3 { font-size: 1.1rem; }
+.text-viewer .md-content p { margin: 0.8em 0; line-height: 1.6; }
+.text-viewer .md-content code { background: var(--panel2); padding: 0.1em 0.3em; border-radius: 4px; font-size: 0.9em; }
+.text-viewer .md-content pre { background: var(--panel2); padding: 1em; border-radius: 8px; overflow-x: auto; margin: 1em 0; }
+.text-viewer .md-content pre code { background: none; padding: 0; }
+.text-viewer .md-content blockquote { border-left: 4px solid var(--accent); padding-left: 1em; color: var(--t2); margin: 1em 0; }
+.text-viewer .md-content ul, .text-viewer .md-content ol { margin: 0.8em 0; padding-left: 1.5em; }
+.text-viewer .md-content li { margin: 0.4em 0; }
+.text-viewer .md-content a { color: var(--accent); text-decoration: underline; }
+
 /* ---------- modal nuevo chat ---------- */
 .modal-veil {
   position: fixed;

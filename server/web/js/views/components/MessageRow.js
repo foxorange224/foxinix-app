@@ -27,7 +27,7 @@ import { EmojiPicker } from './EmojiPicker.js';
 export const MessageRow = {
   components: { EmojiPicker },
   props: { row: { type: Object, required: true } },
-  emits: ['imgload', 'reply', 'react', 'openprofile', 'zoom', 'saveedit', 'upcancel', 'upretry', 'menu', 'scrolltoreply'],
+  emits: ['imgload', 'reply', 'react', 'openprofile', 'zoom', 'saveedit', 'upcancel', 'upretry', 'menu', 'scrolltoreply', 'viewText'],
   setup: function (props, ctx) {
     const emit = ctx.emit;
     /* W17: el picker vive en store.reactFor (antes era un ref local por
@@ -1013,6 +1013,21 @@ export const MessageRow = {
       toggleStickerAsset(props.row.ref);
     };
 
+    /* W: detectar si un archivo adjunto es de texto (para mostrar
+       miniatura de contenido y visor con syntax highlighting). */
+    const TEXT_MIMES = [
+      'text/plain', 'text/markdown', 'text/x-markdown',
+      'text/x-python', 'text/javascript', 'application/json',
+      'application/xml', 'text/html', 'text/css', 'text/x-java',
+      'text/x-csrc', 'text/x-c++src', 'text/x-sh', 'text/x-ruby',
+      'text/x-go', 'text/x-rsrc', 'text/x-swift', 'text/x-php',
+      'text/x-perl', 'text/x-lua', 'text/x-r', 'text/x-sql',
+    ];
+    const isTextFile = function () {
+      const m = props.row.ref && props.row.ref.media;
+      return !!(m && m.mime && TEXT_MIMES.includes(m.mime));
+    };
+
     /* W29c: hover en un chip → quiénes reaccionaron ("😂 juan, maria"). */
     const reactTitle = function (msg, emoji) {
       const rs = msg.reactions || [];
@@ -1467,6 +1482,11 @@ export const MessageRow = {
           '<svg class="ic ic-sm"><use href="#i-file"></use></svg>' +
           '<span class="bf-col"><span class="bf-name">{{ row.ref.media.name || t(\'archivo\') }}</span>' +
           '<span class="bf-size">{{ fmtSize(row.ref.media.size) }}</span></span>' +
+          /* W: botón para abrir el visor de texto (solo archivos de texto). */
+          '<button v-if="isTextFile()" class="ic-btn ic-view-text" type="button" ' +
+            ':title="t(\'Ver texto\')" @click.stop="$emit(\'viewText\', { url: mediaUrl(row.ref.media.url), orig: mediaUrl(row.ref.media.url, true), name: row.ref.media.name || \'\', mime: row.ref.media.mime, size: row.ref.media.size })">' +
+            '<svg class="ic ic-xs"><use href="#i-file"></use></svg>' +
+          '</button>' +
         '</span>' +
         /* W8: reproductor propio (el <audio> queda oculto para los tests).
            W15: el audio se baja con anillo (v-dl) y queda listo para sonar. */
