@@ -1571,7 +1571,7 @@ audio.b-audio { display: none; }
 .dots i:nth-child(3) { animation-delay: .36s; }
 @keyframes dots { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
 
-/* ---------- composer (W9: input integrado, sobre el lienzo) ---------- */
+/* ---------- composer (W9: layout estilo WhatsApp) ---------- */
 .composer {
   position: relative;            /* W13: ancla del selector de emoji */
   display: flex;
@@ -1591,6 +1591,15 @@ audio.b-audio { display: none; }
 }
 .composer-long .ic { flex: none; margin-right: 5px; }
 
+.comp-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.comp-row > .icon-btn { flex: none; }
+.comp-row > .att-btn { margin-right: 0; }
+.comp-row > .comp-emo { margin-right: 0; }
+
 .composer-input {
   flex: 1;
   min-width: 0;
@@ -1599,8 +1608,8 @@ audio.b-audio { display: none; }
   outline: none;
   background: var(--panel2);
   color: var(--t1);
-  border-radius: 8px;
-  padding: 10px 14px;
+  border-radius: 22px;
+  padding: 10px 16px;
   min-height: 40px;
   max-height: 120px;
   line-height: 20px;
