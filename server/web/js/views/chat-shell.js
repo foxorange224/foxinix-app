@@ -173,9 +173,13 @@ export const ChatShell = {
       textViewerSize.value = size || 0;
       textViewerLang.value = '';
       textViewerOpen.value = true;
-      /* Cargar el contenido del archivo. */
+      /* Cargar el contenido del archivo.
+         W: la URL puede venir del CDN (sin credenciales CORS), así que
+         se reescribe a la API base para que el servidor responda con
+         los headers CORS correctos. */
+      const apiUrl = url.replace(/^https:\/\/cdn\./i, 'https://api.');
       try {
-        const res = await fetch(url, { credentials: 'include' });
+        const res = await fetch(apiUrl, { credentials: 'include' });
         if (res.ok) {
           const text = await res.text();
           textViewerContent.value = text;
@@ -2451,6 +2455,7 @@ export const ChatShell = {
       textViewerOpen, textViewerContent, textViewerName, textViewerMime,
       textViewerSize, textViewerLang, textViewerFullscreen,
       openTextViewer, renderMarkdown,
+      fmtSize,
     };
   },
   template:
