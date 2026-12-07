@@ -172,16 +172,18 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
    - JS: header del sidebar simplificado ✅
    - Fix: avatares de perfil duplicados en mensajes (IDs comparados como String) ✅
    - Feature: visor de archivos de texto con syntax highlighting ✅
-     * Botón 'Ver texto' en archivos adjuntos de texto (MessageRow)
+     * Nombre del archivo clickeable (estilo enlace) para abrir visor
      * Visor modal (text-viewer) con carga de contenido vía fetch
      * Syntax highlighting (clases hljs para múltiples lenguajes)
      * Renderizado Markdown (encabezados, negrita, itálica, código,
        enlaces, citas, listas, bloques de código)
      * Selector de lenguaje (auto, texto plano, markdown, python,
        javascript, json, html, css, java, cpp, c, sql, shell, go, rust)
-     * Botón de pantalla completa, cerrar con clic fuera
-   - Fix: isTextFile expuesto en setup de MessageRow (estaba ausente
-     del return, causaba error en render de Vue) ✅
+      * Botón de descarga (reemplaza pantalla completa que no servía)
+      * Cerrar con clic fuera / botón X
+   - Fix: fmtSize no expuesto en chat-shell.js setup ✅
+   - Fix: CORS en visor de texto (fetch vía API, no CDN) ✅
+   - Detección de archivos de texto por MIME type Y extensión ✅
    - Sincronizado server/web (W125 fuente única) ✅
 2. Pedir al usuario que pruebe una nota de voz en Mypal real (W122); el
    fix ya está en la web pública y verificado en Firefox headless.
