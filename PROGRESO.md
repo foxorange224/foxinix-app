@@ -160,7 +160,8 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 - `README.md`, `docs/API.md`, `PROGRESO.md` (este archivo)
 
 ## Próxima acción inmediata
-1. W124: PWA; después W125 (fuente única del frontend) y W126
+1. W124: PWA ✅ COMPLETADO (manifiesto mejorado con id, shortcuts, display_override, categories, launch_handler; sincronizado landing/ y server/web/)
+   - después W125 (fuente única del frontend) y W126
    (configuración local/producción: hoy `API_BASE` está fijo a producción).
 2. Pedir al usuario que pruebe una nota de voz en Mypal real (W122); el
    fix ya está en la web pública y verificado en Firefox headless.

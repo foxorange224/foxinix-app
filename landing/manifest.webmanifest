@@ -1,14 +1,21 @@
 {
+  "id": "/",
   "name": "Foxinix",
   "short_name": "Foxinix",
   "description": "Mensajería personal en tu propio servidor.",
   "lang": "es",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay"],
   "orientation": "any",
   "background_color": "#0b141a",
   "theme_color": "#0b141a",
+  "categories": ["communication", "social", "messaging"],
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto-focus-existing"]
+  },
   "icons": [
     {
       "src": "/static/icon-192.png",
@@ -27,6 +34,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Abrir chat",
+      "short_name": "Chat",
+      "description": "Abre tus conversaciones",
+      "url": "/app",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Nuevo chat",
+      "short_name": "Nuevo chat",
+      "description": "Inicia una nueva conversación",
+      "url": "/app/new",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }
