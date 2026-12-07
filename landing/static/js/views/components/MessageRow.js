@@ -1014,7 +1014,9 @@ export const MessageRow = {
     };
 
     /* W: detectar si un archivo adjunto es de texto (para mostrar
-       miniatura de contenido y visor con syntax highlighting). */
+       miniatura de contenido y visor con syntax highlighting).
+       Revisa tanto el MIME type como la extensión del archivo, ya que
+       algunos servidores envían application/octet-stream para .txt. */
     const TEXT_MIMES = [
       'text/plain', 'text/markdown', 'text/x-markdown',
       'text/x-python', 'text/javascript', 'application/json',
@@ -1023,9 +1025,25 @@ export const MessageRow = {
       'text/x-go', 'text/x-rsrc', 'text/x-swift', 'text/x-php',
       'text/x-perl', 'text/x-lua', 'text/x-r', 'text/x-sql',
     ];
+    const TEXT_EXTS = [
+      '.txt', '.md', '.markdown', '.py', '.js', '.jsx', '.ts', '.tsx',
+      '.json', '.xml', '.html', '.htm', '.css', '.java', '.c', '.cpp',
+      '.cc', '.cxx', '.h', '.hpp', '.sh', '.bash', '.zsh', '.rb',
+      '.go', '.rs', '.swift', '.php', '.pl', '.lua', '.r', '.sql',
+      '.ini', '.cfg', '.conf', '.toml', '.yaml', '.yml', '.log',
+      '.csv', '.tsv', '.ps1', '.bat', '.cmd',
+    ];
     const isTextFile = function () {
       const m = props.row.ref && props.row.ref.media;
-      return !!(m && m.mime && TEXT_MIMES.includes(m.mime));
+      if (!m || !m.mime) return false;
+      /* 1) MIME type conocido como texto */
+      if (TEXT_MIMES.includes(m.mime)) return true;
+      /* 2) MIME genérico (application/octet-stream) → verificar extensión */
+      if (m.mime === 'application/octet-stream' || m.mime === 'application/binary') {
+        const name = (m.name || '').toLowerCase();
+        return TEXT_EXTS.some(function (ext) { return name.endsWith(ext); });
+      }
+      return false;
     };
     /* W: abrir el visor de texto para un archivo adjunto de texto. */
     const openTextFile = function () {
@@ -1494,8 +1512,12 @@ export const MessageRow = {
            mediadl.js (anillo de progreso, ✕ de cancelar y reintento). */
         '<span v-else-if="row.ref.kind === \'file\' && row.ref.media" class="b-file mframe">' +
           '<svg class="ic ic-sm"><use href="#i-file"></use></svg>' +
-          '<span class="bf-col"><span class="bf-name">{{ row.ref.media.name || t(\'archivo\') }}</span>' +
-          '<span class="bf-size">{{ fmtSize(row.ref.media.size) }}</span></span>' +
+          '<span class="bf-col">' +
+            '<span class="bf-name" :class="{ clickable: isTextFile() }" ' +
+              ':title="isTextFile() ? t(\'Ver texto\') : t(\'Descargar archivo\')"' +
+              '@click.stop="isTextFile() ? openTextFile : null">' +
+              '{{ row.ref.media.name || t(\'archivo\') }}</span>' +
+            '<span class="bf-size">{{ fmtSize(row.ref.media.size) }}</span></span>' +
           /* W: botón para abrir el visor de texto (solo archivos de texto). */
           '<button v-if="isTextFile()" class="ic-btn ic-view-text" type="button" ' +
             ':title="t(\'Ver texto\')" @click.stop="openTextFile">' +

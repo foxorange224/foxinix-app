@@ -1669,6 +1669,18 @@ audio.b-audio { display: none; }
 .ic-view-text:hover { background: var(--accent); color: var(--on-accent); }
 .ic-view-text .ic { width: 16px; height: 16px; }
 
+/* W: nombre de archivo de texto clickeable (estilo enlace). */
+.bf-name.clickable {
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+}
+.bf-name.clickable:hover {
+  color: var(--accent-hover);
+  text-decoration-style: solid;
+}
+
 /* ---------- visor de texto (W: archivos de texto con syntax highlighting) ---------- */
 .text-viewer {
   position: fixed;
