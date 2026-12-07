@@ -164,6 +164,7 @@ export const ChatShell = {
     const textViewerMime = Vue.ref('');
     const textViewerSize = Vue.ref(0);
     const textViewerLang = Vue.ref('');   // '' = auto-detectar
+    const textViewerUrl = Vue.ref('');    // URL para descarga
     const textViewerFullscreen = Vue.ref(false);
 
     /* W: abrir el visor de texto para un archivo adjunto de texto. */
@@ -178,6 +179,7 @@ export const ChatShell = {
          se reescribe a la API base para que el servidor responda con
          los headers CORS correctos. */
       const apiUrl = url.replace(/^https:\/\/cdn\./i, 'https://api.');
+      textViewerUrl.value = apiUrl;
       try {
         const res = await fetch(apiUrl, { credentials: 'include' });
         if (res.ok) {
@@ -190,6 +192,11 @@ export const ChatShell = {
         textViewerContent.value = t('Error al cargar el archivo.');
         toastErr(e, t('No se pudo abrir el archivo de texto'));
       }
+    };
+    /* W: descargar el archivo de texto del visor. */
+    const downloadTextFile = function () {
+      if (!textViewerUrl.value) return;
+      startDownload(textViewerUrl.value, textViewerName.value, null, textViewerMime.value, 'file');
     };
     /* W: renderizar Markdown a HTML básico (sin dependencias externas). */
     const renderMarkdown = function (md) {
@@ -2453,8 +2460,8 @@ export const ChatShell = {
       mobileChats, chatMore,
       /* W: visor de texto */
       textViewerOpen, textViewerContent, textViewerName, textViewerMime,
-      textViewerSize, textViewerLang, textViewerFullscreen,
-      openTextViewer, renderMarkdown,
+      textViewerSize, textViewerLang, textViewerUrl,
+      openTextViewer, downloadTextFile, renderMarkdown,
       fmtSize,
     };
   },
@@ -3117,7 +3124,7 @@ export const ChatShell = {
       '<permission-gate></permission-gate>' +
       /* W: visor de texto para archivos adjuntos de texto. */
       '<div v-if="textViewerOpen" class="text-viewer" @click.self="textViewerOpen = false">' +
-        '<div class="tv-modal" :class="{ fullscreen: textViewerFullscreen }" @click.stop>' +
+        '<div class="tv-modal" @click.stop>' +
           '<header class="tv-header">' +
             '<span class="tv-name">{{ textViewerName }}</span>' +
             '<span class="tv-meta">{{ fmtSize(textViewerSize) }} · {{ textViewerMime }}</span>' +
@@ -3139,8 +3146,8 @@ export const ChatShell = {
                 '<option value="go">Go</option>' +
                 '<option value="rust">Rust</option>' +
               '</select>' +
-              '<button class="tv-fullscreen" type="button" :title="textViewerFullscreen ? t(\'Salir de pantalla completa\') : t(\'Pantalla completa\')" @click="textViewerFullscreen = !textViewerFullscreen">' +
-                '<svg class="ic ic-sm"><use :href="textViewerFullscreen ? \'#i-collapse\' : \'#i-expand\'"></use></svg>' +
+              '<button class="tv-download" type="button" :title="t(\'Descargar archivo\')" @click="downloadTextFile">' +
+                '<svg class="ic ic-sm"><use href="#i-download"></use></svg>' +
               '</button>' +
               '<button class="tv-close" type="button" :title="t(\'Cerrar\')" @click="textViewerOpen = false">' +
                 '<svg class="ic ic-sm"><use href="#i-x"></use></svg>' +

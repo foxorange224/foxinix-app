@@ -1518,11 +1518,6 @@ export const MessageRow = {
               '@click.stop="isTextFile() ? openTextFile : null">' +
               '{{ row.ref.media.name || t(\'archivo\') }}</span>' +
             '<span class="bf-size">{{ fmtSize(row.ref.media.size) }}</span></span>' +
-          /* W: botón para abrir el visor de texto (solo archivos de texto). */
-          '<button v-if="isTextFile()" class="ic-btn ic-view-text" type="button" ' +
-            ':title="t(\'Ver texto\')" @click.stop="openTextFile">' +
-            '<svg class="ic ic-xs"><use href="#i-file"></use></svg>' +
-          '</button>' +
         '</span>' +
         /* W8: reproductor propio (el <audio> queda oculto para los tests).
            W15: el audio se baja con anillo (v-dl) y queda listo para sonar. */

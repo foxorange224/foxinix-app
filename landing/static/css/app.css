@@ -1754,7 +1754,7 @@ audio.b-audio { display: none; }
   cursor: pointer;
 }
 .text-viewer .tv-close:hover { background: var(--panel2); color: var(--t1); }
-.text-viewer .tv-fullscreen {
+.text-viewer .tv-download {
   width: 34px; height: 34px;
   border-radius: 50%;
   border: 0;
@@ -1763,7 +1763,7 @@ audio.b-audio { display: none; }
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer;
 }
-.text-viewer .tv-fullscreen:hover { background: var(--panel2); color: var(--t1); }
+.text-viewer .tv-download:hover { background: var(--panel2); color: var(--t1); }
 .text-viewer .tv-content {
   flex: 1;
   overflow: auto;
