@@ -82,8 +82,9 @@ def prune_orphan_chats() -> int:
 
 def prune_orphan_media(older_than: int = 86400) -> int:
     """Borra subidas que nunca llegaron a usarse (ni mensaje, ni avatar,
-    ni grupo, ni GIF favorito). Se deja un día de margen para no borrar
-    una subida que aún está en curso."""
+    ni grupo, ni GIF favorito, ni biblioteca personal de GIFs/stickers).
+    Se deja un día de margen para no borrar una subida que aún está en
+    curso."""
     cutoff = int(time.time()) - max(3600, int(older_than))
     from .routers import media as media_mod   # perezoso: evita ciclos
     removed: list[tuple[str, int]] = []
@@ -94,7 +95,8 @@ def prune_orphan_media(older_than: int = 86400) -> int:
             " AND NOT EXISTS (SELECT 1 FROM users WHERE avatar_media_id = media.id"
             "                 OR banner_media_id = media.id)"
             " AND NOT EXISTS (SELECT 1 FROM chats WHERE avatar_media_id = media.id)"
-            " AND NOT EXISTS (SELECT 1 FROM gif_favs WHERE media_id = media.id)",
+            " AND NOT EXISTS (SELECT 1 FROM gif_favs WHERE media_id = media.id)"
+            " AND NOT EXISTS (SELECT 1 FROM user_assets WHERE media_id = media.id)",
             (cutoff,),
         ).fetchall():
             mid = int(m["id"])

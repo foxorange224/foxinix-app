@@ -1612,7 +1612,8 @@ def delete_message(
     chat_id: int, message_id: int, user: dict = Depends(current_user)
 ) -> dict[str, Any]:
     """W8: eliminar un mensaje propio. El archivo adjunto se borra de disco
-    (libera cuota) salvo que alguien lo use de avatar."""
+    (libera cuota) salvo que alguien siga usándolo (reenvío, avatar, banner,
+    favorito de GIF o biblioteca personal de GIFs/stickers)."""
     _require_member(chat_id, user["id"])
     msg = db.one(
         "SELECT * FROM messages WHERE id = ? AND chat_id = ?", (message_id, chat_id)
@@ -1630,37 +1631,21 @@ def delete_message(
         role = (mine or {}).get("role") or "member"
         if not (chat and chat["type"] == "group" and role in ("owner", "admin")):
             raise HTTPException(403, "Solo puedes eliminar tus propios mensajes")
-    db.execute("DELETE FROM messages WHERE id = ?", (message_id,))
-    media_id = msg.get("media_id")
-    if media_id:
-        as_avatar = db.one(
-            "SELECT 1 AS a FROM users WHERE avatar_media_id = ?"
-            " OR banner_media_id = ?"
-            " UNION SELECT 1 AS a FROM chats WHERE avatar_media_id = ?"
-            " LIMIT 1",
-            (media_id, media_id, media_id),
-        )
-        # W45e: los reenvíos comparten media_id. Antes, borrar el mensaje
-        # original eliminaba el archivo y dejaba el reenvío roto (404).
-        # Solo se borra el media si ya no lo usa nada más.
-        still_used = db.one(
-            "SELECT 1 AS x FROM messages WHERE media_id = ? LIMIT 1",
-            (media_id,),
-        ) or db.one(
-            "SELECT 1 AS x FROM gif_favs WHERE media_id = ? LIMIT 1",
-            (media_id,),
-        )
-        if not as_avatar and not still_used:
-            row = db.one("SELECT * FROM media WHERE id = ?", (media_id,))
-            if row:
-                path = config.MEDIA_DIR / row["path"]
-                try:
-                    if path.is_file():
-                        media_mod.remove_media_files(path)
-                        media_mod.note_media_size(-int(row.get("size") or 0))
-                except OSError:
-                    pass
-                db.execute("DELETE FROM media WHERE id = ?", (media_id,))
+    with db.tx() as conn:
+        conn.execute("DELETE FROM messages WHERE id = ?", (message_id,))
+        # W127: una sola regla de uso compartida con el resto de borrados
+        # (media_in_use). Antes aquí solo se miraban los mensajes, los
+        # avatares/banners y gif_favs: borrar el mensaje que originó un
+        # sticker eliminaba el archivo y dejaba rota la biblioteca personal
+        # (user_assets) del usuario que lo había guardado.
+        dropped = media_mod.drop_media_if_unused(conn, msg.get("media_id"))
+    if dropped:
+        path, size = dropped
+        try:
+            media_mod.remove_media_files(config.MEDIA_DIR / path)
+            media_mod.note_media_size(-size)
+        except OSError:
+            pass
     hub.emit_to_chat(chat_id, {
         "type": "message_deleted",
         "chat_id": chat_id,
