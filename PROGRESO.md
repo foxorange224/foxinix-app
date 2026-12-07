@@ -164,11 +164,13 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 2. W125: Fuente única del frontend ✅ COMPLETADO
 3. W126: Configuración local/producción ✅ COMPLETADO
 4. Tests w61_test.py con /app ✅ COMPLETADO
-5. 🔄 REDISEÑO: estructura/espaciado WhatsApp con acento naranja Foxinix (alcance solo web)
+5. ✅ REDISEÑO WhatsApp: estructura/espaciado con acento naranja Foxinix (alcance solo web)
    - W129 bugs corregidos (11 bugs atendidos) ✅
-   - CSS rediseño: sidebar 26%, items compactos, burbujas más pequeñas ✅
-   - JS/HTML: header del sidebar simplificado ✅
-   - Pendiente: refinar componentes individuales si es necesario
+   - CSS: sidebar 26%, header 44px, items compactos, burbujas con esquinas redondeadas ✅
+   - CSS: composer píldora 22px, layout flex, send-btn 40px ✅
+   - CSS: day-pill sutil, msg.tight 1px, área mensajes compacta ✅
+   - JS: header del sidebar simplificado ✅
+   - Sincronizado server/web (W125 fuente única) ✅
 2. Pedir al usuario que pruebe una nota de voz en Mypal real (W122); el
    fix ya está en la web pública y verificado en Firefox headless.
 3. Sincronizar el espejo `Foxinix-main` cuando se vaya a publicar (sigue en W106).
