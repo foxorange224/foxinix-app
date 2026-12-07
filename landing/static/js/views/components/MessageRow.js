@@ -1027,6 +1027,18 @@ export const MessageRow = {
       const m = props.row.ref && props.row.ref.media;
       return !!(m && m.mime && TEXT_MIMES.includes(m.mime));
     };
+    /* W: abrir el visor de texto para un archivo adjunto de texto. */
+    const openTextFile = function () {
+      const m = props.row.ref && props.row.ref.media;
+      if (!m) return;
+      emit('viewText', {
+        url: mediaUrl(m.url),
+        orig: mediaUrl(m.url, true),
+        name: m.name || '',
+        mime: m.mime || 'text/plain',
+        size: m.size || 0,
+      });
+    };
 
     /* W29c: hover en un chip → quiénes reaccionaron ("😂 juan, maria"). */
     const reactTitle = function (msg, emoji) {
@@ -1207,6 +1219,8 @@ export const MessageRow = {
       emoAnySrc, emoNative, titleOf, reactTitle,
       emoBig,   /* W41 */
       stickerAssetOn, saveStickerAsset,   /* W61 */
+      isTextFile,   /* W: detectar archivos de texto para visor */
+      openTextFile,   /* W: abrir visor de texto */
     };
   },
   template:
@@ -1484,7 +1498,7 @@ export const MessageRow = {
           '<span class="bf-size">{{ fmtSize(row.ref.media.size) }}</span></span>' +
           /* W: botón para abrir el visor de texto (solo archivos de texto). */
           '<button v-if="isTextFile()" class="ic-btn ic-view-text" type="button" ' +
-            ':title="t(\'Ver texto\')" @click.stop="$emit(\'viewText\', { url: mediaUrl(row.ref.media.url), orig: mediaUrl(row.ref.media.url, true), name: row.ref.media.name || \'\', mime: row.ref.media.mime, size: row.ref.media.size })">' +
+            ':title="t(\'Ver texto\')" @click.stop="openTextFile">' +
             '<svg class="ic ic-xs"><use href="#i-file"></use></svg>' +
           '</button>' +
         '</span>' +
