@@ -1217,10 +1217,19 @@ html.native-bg *::after {
   position: relative;
   background: var(--bubble-you);
   border-radius: var(--radius);   /* W9: 8px, radio de tarjeta WhatsApp */
+  /* W: esquinas internas más redondeadas (estilo WhatsApp) */
+  border-bottom-left-radius: 20px;
   padding: 5px 8px 6px;
   box-shadow: var(--shadow);
   max-width: min(72%, 620px);
   min-width: 70px;
+}
+.msg.mine .bubble {
+  background: var(--bubble-me);
+  color: var(--bubble-me-fg, #fff);
+  /* W: esquina inferior izquierda más redondeada en mensajes propios */
+  border-bottom-left-radius: 4px;
+  border-bottom-right-radius: 20px;
 }
 /* W66: flechita en la burbuja que apunta al avatar del remitente.
    Solo en mensajes con avatar y hora (clase .has-av en .msg).
