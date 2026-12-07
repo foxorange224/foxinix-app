@@ -368,13 +368,13 @@ def main():
          st == 201, st)
 
     # ---------------- preparar navegador ----------------
-    shot(a.base + "/", SHOTS / "w61-0-prep.png",
+    shot(a.base + "/app", SHOTS / "w61-0-prep.png",
          js="(async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();"
             "for(const r of rs)await r.unregister();}catch(e){};"
             "try{const ks=await caches.keys();for(const k of ks)await caches.delete(k);}catch(e){};"
             "localStorage.removeItem('fm.session');return 'ok';})()",
          wait=300)
-    ok, res, log = shot(a.base + "/", SHOTS / "w61-1-sesion.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w61-1-sesion.png",
                         js=sess_js(A), wait=300)
     step("sesión de A inyectada", ok and res == "sesión inyectada",
          res or log[-400:])
@@ -446,7 +446,7 @@ def main():
       out.editClosed = !!closed;
       return JSON.stringify(out);
     })()"""
-    ok, res, log = shot(a.base + "/?v=w61-profile", SHOTS / "w61-2-perfil.png",
+    ok, res, log = shot(a.base + "/app?v=w61-profile", SHOTS / "w61-2-perfil.png",
                         js=js_profile, wait=700)
     d = jparse(res)
     step("perfil: portada con la posición guardada",
@@ -533,7 +533,7 @@ def main():
       }
       return JSON.stringify(out);
     })()""".replace("{CID}", str(cid))
-    ok, res, log = shot(a.base + "/?v=w61-chat", SHOTS / "w61-3-chat.png",
+    ok, res, log = shot(a.base + "/app?v=w61-chat", SHOTS / "w61-3-chat.png",
                         js=js_chat, wait=700)
     d = jparse(res)
     step("chat: biblioteca cargada al arrancar (estrella de sticker rellena)",
@@ -592,7 +592,7 @@ def main():
       out.rowTxt = (document.querySelector('.msgs .msg:last-child .bubble')||{}).textContent || '';
       return JSON.stringify(out);
     })()""".replace("{CID}", str(cid))
-    ok, res, log = shot(a.base + "/?v=w61-long", SHOTS / "w61-4-largo.png",
+    ok, res, log = shot(a.base + "/app?v=w61-long", SHOTS / "w61-4-largo.png",
                         js=js_long, wait=900)
     d = jparse(res)
     step("texto largo: el compositor avisa 3001/3000",
@@ -616,7 +616,7 @@ def main():
          last_file)
 
     # ---------------- B: biblioteca con stickers recibidos ----------------
-    shot(a.base + "/", SHOTS / "w61-5-sesion-b.png", js=sess_js(B), wait=300)
+    shot(a.base + "/app", SHOTS / "w61-5-sesion-b.png", js=sess_js(B), wait=300)
     js_b = """(async () => {
       const sleep = ms => new Promise(r => setTimeout(r, ms));
       const wait = async (fn, ms=15000) => { const t=Date.now(); while(Date.now()-t<ms){const v=fn(); if(v) return v; await sleep(100);} return null; };
@@ -649,7 +649,7 @@ def main():
       out.gifTile = !!(panel && panel.querySelector('.st-g img'));
       return JSON.stringify(out);
     })()""".replace("{CID}", str(cid))
-    ok, res, log = shot(a.base + "/?v=w61-b", SHOTS / "w61-6-b.png",
+    ok, res, log = shot(a.base + "/app?v=w61-b", SHOTS / "w61-6-b.png",
                         js=js_b, wait=700)
     d = jparse(res)
     step("B: biblioteca de stickers/GIFs completa (10/10)",
@@ -661,7 +661,7 @@ def main():
 
     # ---------------- emoji grande en el DM (A vuelve) ----------------
     # W67: el DM se usa en claro y no hay ninguna espera antes de enviar.
-    shot(a.base + "/", SHOTS / "w61-7-sesion-a2.png", js=sess_js(A), wait=300)
+    shot(a.base + "/app", SHOTS / "w61-7-sesion-a2.png", js=sess_js(A), wait=300)
     js_emo = """(async () => {
       const sleep = ms => new Promise(r => setTimeout(r, ms));
       const wait = async (fn, ms=25000) => { const t=Date.now(); while(Date.now()-t<ms){const v=fn(); if(v) return v; await sleep(120);} return null; };
@@ -689,7 +689,7 @@ def main():
         big: !!(row && row.className.indexOf('emo-big') >= 0),
         rowClass: row ? row.className : ''});
     })()""".replace("{CID}", str(cid))
-    ok, res, log = shot(a.base + "/?v=w61-emo", SHOTS / "w61-8-emo.png",
+    ok, res, log = shot(a.base + "/app?v=w61-emo", SHOTS / "w61-8-emo.png",
                         js=js_emo, wait=700)
     d = jparse(res)
     step("3 emojis en el DM se ven grandes (mensaje en claro)",
@@ -756,7 +756,7 @@ def main():
       return JSON.stringify(out);
     })()""".replace("{CID}", str(cid)).replace("{BID}", str(B["user"]["id"])) \
         .replace("{BU}", BU)
-    ok, res, log = shot(a.base + "/?v=w61-call", SHOTS / "w61-9-llamada.png",
+    ok, res, log = shot(a.base + "/app?v=w61-call", SHOTS / "w61-9-llamada.png",
                         js=js_call, wait=500, width=390, height=844,
                         viewport=True)
     d = jparse(res)
