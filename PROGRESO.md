@@ -170,8 +170,16 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
    - CSS: composer píldora 22px, layout flex, send-btn 40px ✅
    - CSS: day-pill sutil, msg.tight 1px, área mensajes compacta ✅
    - JS: header del sidebar simplificado ✅
-   - Fix: avatares de perfil duplicados en mensajes (IDs comparados como String)
-     para que showTime/sameRun funcionen y el avatar no se repita en cada mensaje ✅
+   - Fix: avatares de perfil duplicados en mensajes (IDs comparados como String) ✅
+   - Feature: visor de archivos de texto con syntax highlighting ✅
+     * Botón 'Ver texto' en archivos adjuntos de texto (MessageRow)
+     * Visor modal (text-viewer) con carga de contenido vía fetch
+     * Syntax highlighting (clases hljs para múltiples lenguajes)
+     * Renderizado Markdown (encabezados, negrita, itálica, código,
+       enlaces, citas, listas, bloques de código)
+     * Selector de lenguaje (auto, texto plano, markdown, python,
+       javascript, json, html, css, java, cpp, c, sql, shell, go, rust)
+     * Botón de pantalla completa, cerrar con clic fuera
    - Sincronizado server/web (W125 fuente única) ✅
 2. Pedir al usuario que pruebe una nota de voz en Mypal real (W122); el
    fix ya está en la web pública y verificado en Firefox headless.
