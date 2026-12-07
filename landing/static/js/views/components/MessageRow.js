@@ -1047,6 +1047,7 @@ export const MessageRow = {
     };
     /* W: abrir el visor de texto para un archivo adjunto de texto. */
     const openTextFile = function () {
+      if (!isTextFile()) return;
       const m = props.row.ref && props.row.ref.media;
       if (!m) return;
       emit('viewText', {
@@ -1515,7 +1516,7 @@ export const MessageRow = {
           '<span class="bf-col">' +
             '<span class="bf-name" :class="{ clickable: isTextFile() }" ' +
               ':title="isTextFile() ? t(\'Ver texto\') : t(\'Descargar archivo\')"' +
-              '@click.stop="isTextFile() ? openTextFile : null">' +
+              '@click.stop="openTextFile">' +
               '{{ row.ref.media.name || t(\'archivo\') }}</span>' +
             '<span class="bf-size">{{ fmtSize(row.ref.media.size) }}</span></span>' +
         '</span>' +
