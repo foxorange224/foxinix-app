@@ -180,6 +180,8 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
      * Selector de lenguaje (auto, texto plano, markdown, python,
        javascript, json, html, css, java, cpp, c, sql, shell, go, rust)
      * Botón de pantalla completa, cerrar con clic fuera
+   - Fix: isTextFile expuesto en setup de MessageRow (estaba ausente
+     del return, causaba error en render de Vue) ✅
    - Sincronizado server/web (W125 fuente única) ✅
 2. Pedir al usuario que pruebe una nota de voz en Mypal real (W122); el
    fix ya está en la web pública y verificado en Firefox headless.
