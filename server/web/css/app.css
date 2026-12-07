@@ -5585,8 +5585,9 @@ body { font-size: calc(0.9375rem * var(--fs)); }
 }
 .v-center .ic {
   width: 16px; height: 16px;   /* mismo tamaño que la X de descarga */
-  /* Desplazar ligeramente a la izquierda para compensar la forma del triángulo de play */
-  transform: translateX(1px);
+  /* Centrar el triángulo de play: el path SVG del play está ligeramente
+     descentrado a la derecha, se compensa moviendo el icono a la izquierda */
+  transform: translateX(-2px);
 }
 .v-center:hover {
   background: rgba(0, 0, 0, .85);
@@ -5667,6 +5668,13 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   transition: width .1s linear;
 }
 
+/* Contenedor del botón de volumen y slider: mantiene el hover para ambos */
+.v-vol-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
 /* Botón de volumen: clic = mute/unmute, hover = muestra slider vertical */
 .v-vol-btn {
   width: 32px; height: 32px;
@@ -5674,10 +5682,10 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   flex: none;
 }
 
-/* Slider de volumen vertical: aparece al hacer hover en el botón de volumen */
+/* Slider de volumen vertical: aparece al hacer hover en el contenedor */
 .v-vol {
   position: absolute;
-  top: -90px; right: 0;
+  top: -100px; left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5688,12 +5696,12 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   transition: opacity .2s ease, transform .2s ease;
   opacity: 0;
   pointer-events: none;
-  transform: translateY(10px);
+  transform: translateX(-50%) translateY(10px);
 }
 .v-vol.v-vol-open {
   opacity: 1;
   pointer-events: auto;
-  transform: translateY(0);
+  transform: translateX(-50%) translateY(0);
 }
 .v-vol-vt {
   position: relative;

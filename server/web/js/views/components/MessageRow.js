@@ -1460,17 +1460,17 @@ export const MessageRow = {
             '<span class="v-time" v-if="!vVolOpen">{{ vCurTxt }} / {{ vDurTxt }}</span>' +
             '</transition>' +
             '<span class="v-seek" @click.stop="vSeekTo"><i :style="{ width: vPct }"></i></span>' +
-            /* Botón de volumen: clic = mute/unmute, hover = muestra slider vertical */
-            '<button class="v-btn v-vol-btn" type="button" ' +
-              ':title="vMuted ? t(\'Activar sonido\') : t(\'Silenciar\')" @click.stop="vToggleVol" ' +
-              '@mouseenter="vVolOpen = true" @mouseleave="vVolOpen = false">' +
-              '<svg class="ic ic-sm"><use :href="vMuted ? \'#i-mute\' : \'#i-vol\'"></use></svg>' +
-            '</button>' +
-            /* Slider de volumen vertical: aparece al hacer hover en el botón */
-            '<span class="v-vol" v-if="vVolOpen" @mouseenter="vVolOpen = true" @mouseleave="vVolOpen = false">' +
-              '<span class="v-vol-vt">' +
-                '<input class="v-slider" type="range" min="0" max="1" step="0.05" ' +
-                  ':value="vVol" aria-label="Volumen" @input="vSetVol">' +
+            '<span class="v-vol-wrap" @mouseenter="vVolOpen = true" @mouseleave="vVolOpen = false">' +
+              '<button class="v-btn v-vol-btn" type="button" ' +
+                ':title="vMuted ? t(\'Activar sonido\') : t(\'Silenciar\')" @click.stop="vToggleVol">' +
+                '<svg class="ic ic-sm"><use :href="vMuted ? \'#i-mute\' : \'#i-vol\'"></use></svg>' +
+              '</button>' +
+              '<span class="v-vol" v-if="vVolOpen">' +
+                '<span class="v-vol-vt">' +
+                  '<input class="v-slider" type="range" min="0" max="1" step="0.05" ' +
+                    ':value="vVol" aria-label="Volumen" @input="vSetVol">' +
+                  '</span>' +
+                '</span>' +
               '</span>' +
             '</span>' +
           '</div>' +
