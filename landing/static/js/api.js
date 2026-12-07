@@ -11,9 +11,15 @@ import { FileAdapter } from './platform/files.js';
 
 const SKEY = 'fm.session';
 
-/* W80: base de la API. Cuando la app se sirve desde foxinix.qzz.io (GitHub
-   Pages) las peticiones van a api.foxinix.qzz.io vía cloudflared tunnel. */
-export const API_BASE = 'https://api.foxinix.qzz.io';
+/* W126: base de la API configurable por entorno.
+   localhost/127.0.0.1 → API local (http://localhost:8000);
+   cualquier otro host → producción (https://api.foxinix.qzz.io).
+   Así un despliegue local apunta a su propia API sin tocar el código. */
+const _isLocal = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/.test(
+  typeof location !== 'undefined' ? location.hostname : '');
+export const API_BASE = _isLocal
+  ? (location.protocol === 'https:' ? 'https://localhost:8443' : 'http://localhost:8000')
+  : 'https://api.foxinix.qzz.io';
 /* W80: CDN de media en subdominio aparte. Las URLs firmadas
    (/media/{kind}/{fname}?exp=&sig=) se sirven desde aquí. */
 export const CDN_BASE = 'https://cdn.foxinix.qzz.io';

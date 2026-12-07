@@ -7,6 +7,8 @@
    t() lee store.lang durante el render de Vue, así que al cambiar de
    idioma toda la interfaz se repinta sola. */
 import { store } from './store.js';
+import { StorageAdapter } from './platform/storage.js';
+import { DomAdapter } from './platform/dom.js';
 
 const EN = {
   /* ---------- carga / genéricos ---------- */
@@ -164,6 +166,8 @@ const EN = {
   'No se pudo guardar el favorito': 'Could not save the favorite',
   'No se pudo quitar el favorito': 'Could not remove the favorite',
   'No se pudo enviar el GIF': 'Could not send the GIF',
+  /* W106: el selector de emojis/stickers/GIFs de la app nativa. */
+  'No se pudo enviar el sticker': 'Could not send the sticker',
   'Video': 'Video',
   'archivo': 'file',
   'No se pudo enviar el archivo': 'Could not send the file',
@@ -205,6 +209,13 @@ const EN = {
   'Usuario: 3-20 caracteres (letras, números, punto o guion bajo), empezando con letra o número':
     'Username: 3-20 characters (letters, numbers, dot or underscore), starting with a letter or number',
   'La contraseña necesita al menos 8 caracteres': 'The password must be at least 8 characters',
+  'La contraseña no puede superar los 200 caracteres': 'The password cannot be longer than 200 characters',
+  'La contraseña necesita al menos una mayúscula': 'The password must contain at least one uppercase letter',
+  'La contraseña necesita al menos una minúscula': 'The password must contain at least one lowercase letter',
+  'La contraseña necesita al menos un número': 'The password must contain at least one number',
+  'La contraseña necesita al menos un símbolo': 'The password must contain at least one symbol',
+  'Mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo (!@#$%…).':
+    'At least 8 characters, with uppercase, lowercase, number and symbol (!@#$%…).',
   'Las contraseñas no coinciden': 'The passwords do not match',
   'Tres pasos y estás adentro': 'Three steps and you are in',
   'Correo electrónico': 'Email address',
@@ -363,6 +374,16 @@ const EN = {
   'Enviar': 'Send',
   'Grabando nota de voz…': 'Recording voice message…',
   'Enviar nota de voz': 'Send voice message',
+  /* W104: notas de voz en la app nativa. */
+  'Enviando nota de voz…': 'Sending voice message…',
+  'No se pudo iniciar la grabación': 'Could not start the recording',
+  'Este dispositivo no tiene micrófono': 'This device has no microphone',
+  'No se pudo abrir la nota de voz': 'Could not open the voice message',
+  /* W105: acciones del mensaje en la app nativa. */
+  'Mensaje copiado': 'Message copied',
+  'Editando mensaje': 'Editing message',
+  'Mensaje reenviado': 'Message forwarded',
+  'No se pudo reenviar el mensaje': 'Could not forward the message',
   'Cerrar (Esc)': 'Close (Esc)',
   'Click o rueda para ampliar · arrastra para mover': 'Click or scroll to zoom in · drag to move',
   'Mensajería propia': 'Your own messaging',
@@ -390,6 +411,8 @@ const EN = {
   /* ---------- lista de chats y búsqueda ---------- */
   'Nuevo mensaje': 'New message',
   'Nuevo chat': 'New chat',
+  'Elegí un chat para empezar': 'Choose a chat to get started',
+  'Buscá una conversación o creá una nueva.': 'Search for a conversation or start a new one.',
   'Nuevo grupo': 'New group',
   'Agregar al grupo': 'Add to group',
   'Agregar miembros': 'Add members',
@@ -768,6 +791,10 @@ const EN = {
   '@activos': '@online',           /* menciona sólo a los conectados */
   'Este video tiene un error y no se puede reproducir':
     'This video has an error and cannot be played',
+  /* W122: audio sin ningún formato reproducible */
+  'No se pudo reproducir la nota de voz':
+    'Could not play the voice message',
+  'No se pudo reproducir el audio': 'Could not play the audio',
   'Pantalla completa': 'Fullscreen',
   'Salir de pantalla completa': 'Exit fullscreen',
   'Velocidad': 'Speed',
@@ -833,6 +860,7 @@ const EN = {
   'Sticker agregado': 'Sticker added',
   'No se pudo subir el archivo': 'Could not upload the file',
   'No se pudo borrar el archivo': 'Could not delete the file',
+  'No se pudo eliminar el mensaje': 'Could not delete the message',
   /* ---------- W63: tonos de mensaje y llamada ---------- */
   'Sonidos': 'Sounds',
   'Tono de mensaje': 'Message tone',
@@ -1100,6 +1128,48 @@ const EN = {
   '{a} joined the group': '{a} joined the group',
   '{a} transferred the group ownership': '{a} transferred the group ownership',
   '{a} left the group': '{a} left the group',
+  /* W103: textos que sólo usa la app nativa (NativeScript). */
+  'Entrando…': 'Signing in…',
+  'Creando cuenta…': 'Creating account…',
+  'Verificando…': 'Verifying…',
+  '¡Listo! Entrando…': 'All good! Signing in…',
+  'Completa todos los campos': 'Fill in every field',
+  'No se pudo iniciar sesión': 'Could not sign in',
+  'No se pudo crear la cuenta': 'Could not create the account',
+  'No se pudo verificar': 'Could not verify',
+  'No se pudo reenviar': 'Could not resend',
+  'No se pudo abrir la imagen': 'Could not open the image',
+  'Escribe el código que te enviamos': 'Enter the code we sent you',
+  'Te enviamos un código nuevo': 'We sent you a new code',
+  'Volver al inicio de sesión': 'Back to sign in',
+  'Sin conexión — tirar para actualizar': 'No connection — pull to refresh',
+  'Sonido al recibir': 'Sound on receive',
+  'Cola de notas de voz': 'Voice note queue',
+  'Sin animaciones': 'No animations',
+  'Reducir estímulos': 'Reduce motion',
+  'Ajustes del sistema': 'System settings',
+  'verificada': 'verified',
+  'sin verificar': 'not verified',
+  'Sistema': 'System',
+  'Noto': 'Noto',
+  'Twemoji': 'Twemoji',
+  'Cargando chats…': 'Loading chats…',
+  'Todavía no tenés chats.': 'You have no chats yet.',
+  'No hay chats archivados.': 'No archived chats.',
+  'Cargando mensajes…': 'Loading messages…',
+  'Creando…': 'Creating…',
+  'Enviadas': 'Sent',
+  'Es tu cuenta': 'This is you',
+  'Solicitud recibida': 'Request received',
+  'Solicitudes ({n})': 'Requests ({n})',
+  'Aún no tienes amigos. ¡Busca personas arriba para empezar!':
+    'You have no friends yet. Search for people above to get started!',
+  'No se pudo cargar la imagen': 'Could not load the image',
+  'Bloquear': 'Block',
+  'Sin conexión': 'No connection',
+  'Conectando…': 'Connecting…',
+  'Grupo': 'Group',
+  'Chat': 'Chat',
 };
 
 /**
@@ -1151,8 +1221,8 @@ export function sysText(body) {
 export function setLang(lang) {
   const l = lang === 'en' ? 'en' : 'es';
   store.lang = l;
-  document.documentElement.setAttribute('lang', l);
-  try { localStorage.setItem('fm.lang', l); } catch (e) {}
+  DomAdapter.setRootAttribute('lang', l);
+  try { StorageAdapter.setItem('fm.lang', l); } catch (e) {}
 }
 
 /** Lista de idiomas para el selector de Ajustes → Idioma de la interfaz. */

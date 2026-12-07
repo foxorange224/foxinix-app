@@ -4,6 +4,9 @@
    control deslizante y el botón Girar. La vista previa y la salida
    final se pintan con la MISMA función de canvas. */
 
+import { DomAdapter } from '../platform/dom.js';
+import Vue from '../vue.js';
+
 const SQ = 300;      // lado lógico de la vista previa
 const OUT = 512;     // lado de la imagen que se sube
 
@@ -207,7 +210,12 @@ export const AvatarEditor = {
       e.preventDefault();
     };
     const up = function (e) {
-      if (e && e.pointerId != null) delete pointers[e.pointerId];
+      if (e && e.pointerId != null) {
+        if (e.target.releasePointerCapture) {
+          try { e.target.releasePointerCapture(e.pointerId); } catch (err) { /* nada */ }
+        }
+        delete pointers[e.pointerId];
+      }
       const pts = pointList();
       if (!pts.length) {
         dragging = false;
@@ -223,6 +231,20 @@ export const AvatarEditor = {
       }
     };
 
+    Vue.onUnmounted(function () {
+      /* Liberar cualquier pointer capture pendiente y limpiar estado. */
+      for (const pid in pointers) {
+        if (Object.prototype.hasOwnProperty.call(pointers, pid)) {
+          const el = cv.value;
+          if (el && el.releasePointerCapture) {
+            try { el.releasePointerCapture(Number(pid)); } catch (e) {}
+          }
+        }
+      }
+      pointers = {};
+      dragging = false;
+      gesture = null;
+    });
     const rotate = function () {
       rot.value = normDeg(rot.value + 90);
       draw();
@@ -241,7 +263,8 @@ export const AvatarEditor = {
        si se vuelve a editar (W27b). */
     const apply = function () {
       if (!img) return;
-      const off = document.createElement('canvas');
+      const off = DomAdapter.createElement('canvas');
+      if (!off) return;
       off.width = OUT;
       off.height = OUT;
       const st = state();

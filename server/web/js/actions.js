@@ -1,6 +1,6 @@
 /* Foxinix — acciones de datos (chats, mensajes). Importa store + api; sin ciclos. */
 import { store, toast, syncUrl } from './store.js';
-import { api, uploadMedia, session, API_BASE, CDN_BASE } from './api.js';
+import { api, uploadMedia, session, API_BASE, CDN_BASE, WEB_BASE } from './api.js';
 import { t } from './i18n.js';
 
 /* Puentes que registra realtime.js para mandar 'seen' por WS (fallback: REST). */
@@ -20,6 +20,10 @@ export function charCount(txt) {
    de cuenta (W11); a las viejas /media/{id} les seguimos pegando
    ?token= por compatibilidad. */
 import { cachedUrl } from './mediadl.js';
+import { FileAdapter } from './platform/files.js';
+import { DomAdapter } from './platform/dom.js';
+import { ImageAdapter } from './platform/images.js';
+import { HttpClient } from './platform/net.js';
 import {
   autoDownload, dlCategory, listDownloads, hooks as dlHooks,
 } from './downloads.js';
@@ -97,22 +101,14 @@ export function preloadImage(url) {
   if (!u) return Promise.resolve();
   const key = u.split('?')[0];
   if (imgPreloads[key]) return imgPreloads[key];
-  imgPreloads[key] = new Promise(function (resolve) {
-    const im = new Image();
-    im.onload = im.onerror = function () { resolve(im); };
-    im.src = u;
-  });
+  imgPreloads[key] = ImageAdapter.preload(u);
   return imgPreloads[key];
 }
 
-/* uuid (crypto.randomUUID llegó en FF92; acá fallback para FF78). */
+/* uuid (crypto.randomUUID llegó en FF92; el adaptador trae el fallback
+   para FF78 y para NativeScript). */
 export function uuid() {
-  if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  return DomAdapter.randomUUID();
 }
 
 function dec(s) {
@@ -136,7 +132,13 @@ export function sortChats() {
     if (pa !== pb) return pb - pa;
     const ta = a.last_message ? a.last_message.created_at : Infinity;
     const tb = b.last_message ? b.last_message.created_at : Infinity;
-    return tb - ta;
+    if (ta !== tb) return tb - ta;
+    /* Desempate por id del último mensaje (monótono): con dos chats en el
+       mismo segundo queda primero lo que pasó después. El server ordena
+       igual. */
+    const ia = a.last_message ? (a.last_message.id || 0) : 0;
+    const ib = b.last_message ? (b.last_message.id || 0) : 0;
+    return ib - ia;
   });
 }
 
@@ -473,6 +475,8 @@ export async function openChat(id, keepJump) {
   touchChat(id);
   /* W27b: al entrar a un chat se cierra la pantalla Personas (móvil) */
   store.peopleMobile = false;
+  /* W121: y también la vista Personas del centro en escritorio. */
+  store.peopleHome = false;
   /* W22: el salto ?m= pertenece al chat de la URL; al entrar a otro
      chat desde la lista se limpia. */
   if (!keepJump && store.jumpMsg) store.jumpMsg = 0;
@@ -550,7 +554,7 @@ export async function catchUpChat(chatId) {
   } finally {
     if (ok) delete store.syncNeeded[chatId];
   }
-  if (added && store.activeChatId === chatId && !document.hidden) {
+  if (added && store.activeChatId === chatId && !DomAdapter.getHidden()) {
     sendSeen(chatId, maxSeq(store.msgs[chatId]));
   }
   return added;
@@ -716,6 +720,16 @@ export async function searchUsers(q) {
   return r.results || [];
 }
 
+/* Perfil público de un usuario por su id interno, con la relación actual
+   ('me' | 'friend' | 'sent' | 'received' | 'blocked' | 'none'). Lo usan
+   el panel de perfiles de la web y la vista de perfil de la app nativa:
+   así la app no tiene que adivinar si puede escribirle o hay que pedir
+   amistad primero. */
+export async function loadProfile(userId) {
+  const r = await api('GET', '/users/id/' + userId, undefined, { retry401: true });
+  return { user: r.user || null, relation: r.relation || 'none' };
+}
+
 /* ------------------------------------------------- W27: personas */
 
 /* Amigos conectados + solicitudes enviadas/recibidas (panel Personas). */
@@ -724,6 +738,9 @@ export async function loadPeople() {
     const r = await api('GET', '/people', undefined, { retry401: true });
     if (!store.hasSession) return;
     store.people = r;
+    /* W121: ya se sabe si hay amigos/solicitudes; el home decide entre
+       Personas y el onboarding con esto. */
+    store.peopleReady = true;
   } catch (e) {
     /* sin sesión o red: el panel muestra su estado vacío */
   }
@@ -925,7 +942,7 @@ function finishIncoming(m) {
     }
     /* W34d: con la pestaña OCULTA no se confirma el visto solo — el
        (N) del título espera a que entres al chat. */
-    if (!mine && open && !document.hidden) sendSeen(m.chat_id, m.seq);
+    if (!mine && open && !DomAdapter.getHidden()) sendSeen(m.chat_id, m.seq);
   }
   const chat = findChat(m.chat_id);
   if (chat) {
@@ -1015,10 +1032,14 @@ var _uploads = {};
    como mensaje de imagen. */
 export async function sendGif(chatId, name) {
   try {
-    const r = await fetch('/static/gifs/' + encodeURIComponent(name));
+    const r = await HttpClient.fetch(WEB_BASE + '/static/gifs/' + encodeURIComponent(name));
     if (!r.ok) throw new Error('gif');
     const blob = await r.blob();
-    const file = new File([blob], name, { type: 'image/gif' });
+    /* W106: el "archivo" lo arma la capa de plataforma: en la web es un
+       File; en la app nativa (que no tiene File) se escribe el GIF en un
+       archivo temporal y se sube desde ahí. */
+    const file = await FileAdapter.toUploadFile(blob, name, 'image/gif');
+    if (!file) throw new Error('gif');
     sendMedia(chatId, file, 'image');
   } catch (e) {
     toast('No se pudo enviar el GIF', 'err');
@@ -1028,10 +1049,9 @@ export async function sendGif(chatId, name) {
 /* W22: resolución de una imagen local, para reservar el cuadro durante
    la subida (el server manda width/height en el mensaje final). */
 function probeImg(url, cb) {
-  const im = new Image();
-  im.onload = function () { cb(im.naturalWidth, im.naturalHeight); };
-  im.onerror = function () { cb(0, 0); };
-  im.src = url;
+  ImageAdapter.probeSize(url).then(function (s) {
+    cb(s.width || 0, s.height || 0);
+  }, function () { cb(0, 0); });
 }
 
 /* W66c: ¿es un WebP animado? Mira solo la cabecera VP8X (bit de
@@ -1068,7 +1088,7 @@ export function cancelUpload(chatId, cid) {
   u.aborted = true;
   if (u.ctl && u.ctl.abort) u.ctl.abort();
   delete _uploads[cid];
-  if (u.localUrl) { try { URL.revokeObjectURL(u.localUrl); } catch (e) {} }
+  if (u.localUrl) { try { FileAdapter.revokeObjectURL(u.localUrl); } catch (e) {} }
   removePending(chatId, cid);
 }
 
@@ -1108,7 +1128,7 @@ function runUpload(chatId, cid) {
   }
   chain.then(send).then(function (r) {
     delete _uploads[cid];
-    if (u.localUrl) { try { URL.revokeObjectURL(u.localUrl); } catch (e) {} }
+    if (u.localUrl) { try { FileAdapter.revokeObjectURL(u.localUrl); } catch (e) {} }
     upsertMessage(r.message);
     bumpPreview(chatId, r.message);
   }).catch(function (e) {
@@ -1170,8 +1190,8 @@ export async function sendMedia(chatId, file, kind, srcMsg, caption, peaks, dur,
     fname: file.name || '',
     fsize: file.size || 0,
   };
-  if (kind === 'image' && window.URL && URL.createObjectURL) {
-    tmp.localUrl = URL.createObjectURL(file);   // preview local mientras sube
+  if (kind === 'image' && typeof FileAdapter.createObjectURL === 'function') {
+    tmp.localUrl = FileAdapter.createObjectURL(file);   // preview local mientras sube
     /* W22: la resolución local reserva el cuadro (con el círculo de
        subida dentro) sin esperar a que el server responda. */
     probeImg(tmp.localUrl, function (w, h) {
@@ -1255,13 +1275,20 @@ export async function editMessage(chatId, msgId, text) {
 /* Elimina un mensaje propio con confirmación (server: DELETE + WS). */
 export function askDeleteMessage(chatId, msg) {
   store.confirmBox = {
-    title: 'Eliminar mensaje',
-    text: 'Se borra el mensaje para ti y para todos los del chat.\nEsta acción no se puede deshacer.',
+    title: t('Eliminar mensaje'),
+    text: t('Se borra el mensaje para ti y para todos los del chat.\nEsta acción no se puede deshacer.'),
     danger: true,
-    okLabel: 'Eliminar',
+    okLabel: t('Eliminar'),
     onOk: async function () {
-      await api('DELETE', '/chats/' + chatId + '/messages/' + msg.id,
-        undefined, { retry401: true });
+      try {
+        await api('DELETE', '/chats/' + chatId + '/messages/' + msg.id,
+          undefined, { retry401: true });
+      } catch (e) {
+        toast((e && t(e.detail)) || t('No se pudo eliminar el mensaje'), 'err');
+        return;
+      } finally {
+        store.confirmBox = null;
+      }
       const arr = store.msgs[chatId];
       if (arr) {
         for (let i = arr.length - 1; i >= 0; i--) {

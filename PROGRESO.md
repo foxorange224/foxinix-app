@@ -161,8 +161,9 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 
 ## Próxima acción inmediata
 1. W124: PWA ✅ COMPLETADO (manifiesto mejorado con id, shortcuts, display_override, categories, launch_handler; sincronizado landing/ y server/web/)
-   - después W125 (fuente única del frontend) y W126
-   (configuración local/producción: hoy `API_BASE` está fijo a producción).
+2. W125: Fuente única del frontend ✅ COMPLETADO (server/web sincronizado con landing/static: JS, CSS, iconos idénticos; archivos específicos del servidor conservados: index.html, sw.js, manifest.webmanifest, emoji/, emoji-noto/, tonos/, logo.webp)
+3. W126: Configuración local/producción ✅ COMPLETADO (API_BASE configurable: localhost → http://localhost:8000, otro host → https://api.foxinix.qzz.io; aplicado a landing/static/js/api.js y server/web/js/api.js)
+   - después: tests w61_test.py con /app, luego rediseño W124+
 2. Pedir al usuario que pruebe una nota de voz en Mypal real (W122); el
    fix ya está en la web pública y verificado en Firefox headless.
 3. Sincronizar el espejo `Foxinix-main` cuando se vaya a publicar (sigue en W106).

@@ -3,15 +3,29 @@
 import { store, go, goReplace, authFallback, toast } from './store.js';
 import { t } from './i18n.js';
 import { resetDownloadStore } from './downloads.js';
+import { HttpClient } from './platform/net.js';
+import { StorageAdapter } from './platform/storage.js';
+import { DomAdapter } from './platform/dom.js';
+import { CookieAdapter } from './platform/cookies.js';
+import { FileAdapter } from './platform/files.js';
 
 const SKEY = 'fm.session';
 
-/* W80: base de la API. Cuando la app se sirve desde foxinix.qzz.io (GitHub
-   Pages) las peticiones van a api.foxinix.qzz.io vía cloudflared tunnel. */
-export const API_BASE = 'https://api.foxinix.qzz.io';
+/* W126: base de la API configurable por entorno.
+   localhost/127.0.0.1 → API local (http://localhost:8000);
+   cualquier otro host → producción (https://api.foxinix.qzz.io).
+   Así un despliegue local apunta a su propia API sin tocar el código. */
+const _isLocal = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/.test(
+  typeof location !== 'undefined' ? location.hostname : '');
+export const API_BASE = _isLocal
+  ? (location.protocol === 'https:' ? 'https://localhost:8443' : 'http://localhost:8000')
+  : 'https://api.foxinix.qzz.io';
 /* W80: CDN de media en subdominio aparte. Las URLs firmadas
    (/media/{kind}/{fname}?exp=&sig=) se sirven desde aquí. */
 export const CDN_BASE = 'https://cdn.foxinix.qzz.io';
+/* Base del sitio (recursos estáticos: GIFs, iconos). En NS no hay
+   document.location, así que la ruta es explícita. */
+export const WEB_BASE = 'https://foxinix.qzz.io';
 
 export const session = {
   access: '', refresh: '', user: null, pendingEmail: '',
@@ -68,7 +82,7 @@ export function humanError(e) {
    tokens tal cual para no romperlas. */
 export function loadSession() {
   try {
-    const raw = JSON.parse(localStorage.getItem(SKEY) || 'null');
+    const raw = JSON.parse(StorageAdapter.getItem(SKEY) || 'null');
     if (raw && (raw.access || raw.refresh || raw.user || raw.pendingEmail)) {
       session.access = raw.access || '';
       session.refresh = raw.refresh || '';
@@ -92,7 +106,7 @@ export function saveSession() {
   try {
     const out = { user: session.user, pendingEmail: session.pendingEmail };
     if (session.legacy) { out.access = session.access; out.refresh = session.refresh; }
-    localStorage.setItem(SKEY, JSON.stringify(out));
+    StorageAdapter.setItem(SKEY, JSON.stringify(out));
   } catch (e) {}
 }
 
@@ -100,7 +114,7 @@ export function clearSession() {
   if (sessionHooks.onLogout) {
     try { sessionHooks.onLogout(); } catch (e) {}
   }
-  try { localStorage.removeItem(SKEY); } catch (e) {}
+  try { StorageAdapter.removeItem(SKEY); } catch (e) {}
   session.access = session.refresh = '';
   session.user = null;
   session.pendingEmail = '';
@@ -151,8 +165,10 @@ export function clearSession() {
   store.jumpMsg = 0;
   store.pendingPath = null;
   store.people = null;
+  store.peopleReady = false;
   store.blocks = [];
   store.peopleMobile = false;
+  store.peopleHome = false;
   store.peopleTab = 'active';
   store.call = null;
   store.dlSaved = {};
@@ -182,8 +198,13 @@ export function clearSession() {
     W30e: en un login real el refresh viaja en la cookie HttpOnly que el
     server setea; en memoria queda SOLO el access. */
 export function applyAuth(res) {
-  session.legacy = false;
-  session.refresh = '';
+  /* En la web el refresh viaja en una cookie HttpOnly (`fm_rt`) y el
+     access solo vive en memoria. NativeScript NO tiene cookie jar, así
+     que ahí se guarda el refresh en el almacenamiento local (modo
+     "legado") y se manda en el body del POST /auth/refresh. */
+  session.legacy = !CookieAdapter.supportsCookies();
+  session.refresh = (session.legacy && res.tokens && res.tokens.refresh)
+    ? res.tokens.refresh : '';
   if (res.tokens) {
     session.access = res.tokens.access;
   }
@@ -229,6 +250,12 @@ async function errDetail(res) {
         // Dinámico: se traduce ya armado (t() deja pasar el inglés).
         if (!d.message) detail = t('Espera {n}s antes de reintentar', { n: d.retry_after });
       }
+    } else if (Array.isArray(d) && d.length && d[0] && d[0].msg) {
+      /* W115: FastAPI responde 422 con una lista de validaciones
+         (`[{loc, msg, ...}]`). Antes se mostraba el genérico "Datos
+         inválidos"; ahora se enseña el primer mensaje real (p. ej. la
+         regla de contraseña que falta). */
+      detail = String(d[0].msg).replace(/^Value error, /, '');
     } else if (d) {
       detail = 'Datos inválidos';
     }
@@ -258,7 +285,7 @@ export function refreshTokens() {
       try {
         /* W30e: si hay refresh legado en memoria va en el body; si no,
            el server usa su cookie HttpOnly (credentials lo incluye). */
-        res = await fetch(API_BASE + '/auth/refresh', {
+        res = await HttpClient.fetch(API_BASE + '/auth/refresh', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -369,19 +396,12 @@ export async function api(method, path, body, opts = {}) {
   };
   if (body !== undefined) http.body = JSON.stringify(body);
 
-  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  if (ctl) {
-    http.signal = ctl.signal;
-    http._t = setTimeout(() => ctl.abort(), 20000);
-  }
   let res;
   try {
-    res = await fetch(API_BASE + path, http);
+    res = await HttpClient.fetch(API_BASE + path, http);
   } catch (e) {
-    if (ctl) clearTimeout(http._t);
     throw new ApiError(0, 'Sin conexión con el servidor');
   }
-  if (ctl) clearTimeout(http._t);
 
   /* W30e: el refresh puede venir de la cookie HttpOnly aunque en memoria
      no quede session.refresh; por eso ya no se exige ese guard. */
@@ -410,14 +430,19 @@ export async function api(method, path, body, opts = {}) {
 /* W27: foto del grupo (multipart; el server valida owner/admin). La lista
    se refresca sola con el evento WS 'chat_updated'. */
 export async function uploadChatAvatar(chatId, file, _retried) {
-  const fd = new FormData();
-  fd.append('file', file);
+  /* El cuerpo multipart lo arma la capa de plataforma: en la web es un
+     FormData (el navegador pone el boundary), en NS son los bytes del
+     archivo con el boundary a mano. */
+  const prep = await FileAdapter.buildUploadBody(file);
+  if (!prep || !prep.body) throw new ApiError(0, 'No se pudo leer el archivo');
+  const headers = authHeaders();
+  if (prep.contentType) headers['Content-Type'] = prep.contentType;
   let res;
   try {
-    res = await fetch(API_BASE + '/chats/' + chatId + '/avatar', {
+    res = await HttpClient.fetch(API_BASE + '/chats/' + chatId + '/avatar', {
       method: 'POST',
-      headers: authHeaders(),
-      body: fd,
+      headers: headers,
+      body: prep.body,
     });
   } catch (e) {
     throw new ApiError(0, 'Sin conexión con el servidor');
@@ -442,6 +467,11 @@ export function uploadMedia(file, onProgress, ctl) {
   return new Promise((resolve, reject) => {
     let xhr = null;
     let settled = false;
+    /* El cuerpo (multipart) lo prepara la capa de plataforma UNA vez:
+       en NS leer el archivo es asíncrono y no se quiere repetir en el
+       reintento tras el refresh. */
+    let prepared = null;
+    let preparing = null;
     if (ctl) {
       ctl.abort = function () {
         settled = true;
@@ -458,7 +488,11 @@ export function uploadMedia(file, onProgress, ctl) {
       x.setRequestHeader('Authorization', 'Bearer ' + session.access);
       x.timeout = 300000; // 5 min para enlaces lentos
       x.upload.onprogress = (e) => {
-        if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+        /* OJO: en NS el polyfill de XHR emite 'progress' SIN argumentos
+           (y `upload` es el mismo objeto), así que `e` puede ser undefined:
+           sin esta guarda la excepción deja la subida colgada (el 'load'
+           nunca se dispara). */
+        if (e && e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
       };
       x.onload = () => {
         if (settled) return;
@@ -485,9 +519,28 @@ export function uploadMedia(file, onProgress, ctl) {
       };
       x.onerror = () => { if (!settled) reject(new ApiError(0, 'Sin conexión con el servidor')); };
       x.ontimeout = () => { if (!settled) reject(new ApiError(0, 'La subida tardó demasiado')); };
-      const fd = new FormData();
-      fd.append('file', file);
-      x.send(fd);
+      const go = () => {
+        if (settled) return;
+        try {
+          /* En NS el Content-Type va con el boundary del cuerpo a mano;
+             en la web va vacío (lo pone el navegador). */
+          if (prepared.contentType) x.setRequestHeader('Content-Type', prepared.contentType);
+          x.send(prepared.body);
+        } catch (e) {
+          if (!settled) reject(new ApiError(0, 'No se pudo enviar el archivo'));
+        }
+      };
+      if (prepared) { go(); return; }
+      if (!preparing) {
+        preparing = Promise.resolve(FileAdapter.buildUploadBody(file)).then((p) => {
+          if (!p || !p.body) throw new Error('No se pudo leer el archivo');
+          prepared = p;
+          return p;
+        });
+      }
+      preparing.then(go).catch((e) => {
+        if (!settled) reject(new ApiError(0, (e && e.message) || 'No se pudo leer el archivo'));
+      });
     };
     attempt(false);
   });
@@ -498,11 +551,7 @@ export function uploadMedia(file, onProgress, ctl) {
    la caché de emojis; se espera a que esté ACTIVO (rápido desde la
    segunda visita) con tope de 2,5 s para no colgar el arranque. */
 function resourcesReady() {
-  if (!('serviceWorker' in navigator)) return Promise.resolve(null);
-  return Promise.race([
-    navigator.serviceWorker.ready.catch(function () { return null; }),
-    new Promise(function (r) { setTimeout(r, 2500); }),
-  ]);
+  return DomAdapter.waitForServiceWorker(2500);
 }
 
 /* W70: reintento del arranque cuando falló por red y la sesión sigue
@@ -589,7 +638,7 @@ export function logout() {
      el body porque sin cookie no hay otra forma de identificarlo.
      Fire-and-forget: si no hay red el cierre local igual procede. */
   try {
-    fetch(API_BASE + '/auth/logout', {
+    HttpClient.fetch(API_BASE + '/auth/logout', {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh: session.refresh || '' }),

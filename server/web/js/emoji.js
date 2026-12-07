@@ -7,6 +7,13 @@
 import { CATS, CODES, DESC, EMO_FILE } from './emoji-data.js';
 import { EMO_FILE_NOTO } from './emoji-noto-data.js';
 import { store } from './store.js';
+import { StorageAdapter } from './platform/storage.js';
+import { DomAdapter } from './platform/dom.js';
+import { HttpClient } from './platform/net.js';
+/* W106: el puente de Vue (en la web es window.Vue; en la app nativa lo
+   genera tools/sync-core.mjs). Antes este módulo usaba el global Vue
+   directamente, así que no se podía llevar a la app nativa. */
+import Vue from './vue.js';
 
 /* Nombres de búsqueda (español). No hace falta nombrar todo: los emojis
    sin nombre se encuentran pegando el emoji mismo en el buscador. */
@@ -230,8 +237,7 @@ export function prefetchEmojis() {
      posterior de estilo sí lance su lote. */
   const st = emoStyle();
   if (st === 'system') return;
-  const conn = navigator.connection;
-  if (conn && conn.saveData) return;
+  if (DomAdapter.isSaveDataEnabled()) return;
   _prefetched = true;
   const files = [];
   const seen = {};
@@ -250,15 +256,13 @@ export function prefetchEmojis() {
   let i = 0;
   const BATCH = 24;          // SVG por franja de idle
   const GAP = 220;           // ms entre franjas (no saturar la red)
-  const idle = window.requestIdleCallback || function (cb) {
-    return setTimeout(cb, 400);
-  };
+  const idle = DomAdapter.requestIdle;
   function slice() {
-    if (!navigator.onLine) { setTimeout(slice, 3000); return; }
+    if (!DomAdapter.getOnline()) { setTimeout(slice, 3000); return; }
     const end = Math.min(i + BATCH, files.length);
     for (; i < end; i++) {
       /* El SW los cachea; el resultado no interesa (best-effort). */
-      fetch(files[i], { cache: 'force-cache' }).catch(function () {});
+      HttpClient.fetch(files[i], { cache: 'force-cache' }).catch(function () {});
     }
     if (i < files.length) setTimeout(function () { idle(slice); }, GAP);
   }
@@ -354,7 +358,7 @@ export function emojiCat(id) {
 
 export function emojiRecent() {
   try {
-    const raw = localStorage.getItem(RECents_KEY) || '';
+    const raw = StorageAdapter.getItem(RECents_KEY) || '';
     return raw ? raw.split(',') : [];
   } catch (e) {
     return [];
@@ -365,7 +369,7 @@ export function emojiPush(ch) {
   try {
     const arr = emojiRecent().filter(function (x) { return x !== ch; });
     arr.unshift(ch);
-    localStorage.setItem(RECents_KEY, arr.slice(0, 32).join(','));
+    StorageAdapter.setItem(RECents_KEY, arr.slice(0, 32).join(','));
   } catch (e) {}
 }
 
@@ -405,7 +409,7 @@ const RACT_BASE = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '�
 
 let ractCounts = {};
 try {
-  ractCounts = JSON.parse(localStorage.getItem(RACT_KEY) || '{}') || {};
+  ractCounts = JSON.parse(StorageAdapter.getItem(RACT_KEY) || '{}') || {};
 } catch (e) { ractCounts = {}; }
 
 /* Vue existe como global (vendor). El objeto reaccional hace que al
@@ -417,7 +421,7 @@ export function reactBump(ch) {
   if (!ch) return;
   ractCounts[ch] = (ractCounts[ch] || 0) + 1;
   try {
-    localStorage.setItem(RACT_KEY, JSON.stringify(ractCounts));
+    StorageAdapter.setItem(RACT_KEY, JSON.stringify(ractCounts));
   } catch (e) {}
   ractVer.n++;
 }

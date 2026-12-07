@@ -1,9 +1,12 @@
 /* Estado global + router W22 (History API: rutas reales, sin #).
    No importa api.js (sin ciclos). */
+import Vue from './vue.js';
 const { reactive, watch } = Vue;
+import { StorageAdapter } from './platform/storage.js';
+import { DomAdapter } from './platform/dom.js';
 
 export function readLs(key) {
-  try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+  try { return StorageAdapter.getItem(key) || ''; } catch (e) { return ''; }
 }
 
 export const store = reactive({
@@ -110,6 +113,10 @@ export const store = reactive({
   newChatMode: 'dm',      // dm | group | add (agregar miembro al grupo activo)
   /* ---- W27: panel Personas/Amigos (en el centro, sin chat abierto) ---- */
   people: null,           // {friends:[], sent:[], received:[]} | null
+  /* W121: true cuando /people ya respondió. Mientras no se sabe, el
+     centro muestra Personas; el onboarding solo aparece si de verdad
+     no hay amigos ni solicitudes. */
+  peopleReady: false,
   blocks: [],             // W28e: ids de los usuarios que yo bloqueé
   /* ---- W6: panel de usuario, perfil y ajustes ---- */
   settingsOpen: false,    // modal "Ajustes"
@@ -121,6 +128,10 @@ export const store = reactive({
   meEditOpen: false,      // modal "Editar perfil" (foto, nombre, estado, bio)
   unameOpen: false,       // W60: modal aparte para cambiar el @usuario
   peopleMobile: false,    // W27b: pantalla Personas a pantalla completa (móvil)
+  /* W121: Personas abierta a mano en el centro del escritorio. Si hay
+     amigos o solicitudes, el home sin chat ya la muestra por su cuenta;
+     esto solo fuerza la vista con la agenda vacía. */
+  peopleHome: false,
   peopleTab: 'active',    // W27c: pestaña de Personas (la reinicia el sidebar)
   /* W27b: foto de grupo en edición { chatId, src, initial } — vive en el
      panel de info del chat */
@@ -138,18 +149,21 @@ export const store = reactive({
   pwOpen: false,          // W8: ventana "cambiar contraseña" (desde Ajustes)
   emOpen: false,          // W8: ventana "cambiar correo" (desde Ajustes)
   /* ---- W7: info del chat, menú contextual, picker de reacciones ---- */
-  infoOpen: false,        // panel derecho "info del chat" (default: pantalla ancha)
+  infoOpen: false,        // panel derecho "info del chat" (W121: cerrado por defecto)
   info: null,             // {chatId, loading, members: [], error} | null
   groupProfile: null,     // W78: {chat, members[], gallery[]} para el modal de perfil de grupo
   pinsModal: false,       // W29l: modal "Mensajes fijados" (abre desde la info)
   galModal: false,        // W29l: modal "Archivos y medios" (abre desde la info)
   ctx: null,              // menú contextual {x, y, items: [{label, danger, fn}]}
   reactFor: 0,            // id de mensaje cuyo picker se abre desde el menú
+  /* ---- W13: buscar en el chat y reenviar mensajes ---- */
+  searchOpen: false,      // modal de búsqueda dentro del chat (SearchModal)
+  fwdFor: null,           // {msg, src} mientras se reenvía un mensaje (ForwardModal)
   /* ---- W8: editar mensaje en línea ---- */
   editFor: 0,             // id del mensaje que se está editando (0 = ninguno)
   editDraft: '',          // texto en curso de la edición
   /* apariencia: el pre-paint de index.html ya los aplicó al DOM */
-  theme: document.documentElement.getAttribute('data-theme') || 'dark',
+  theme: DomAdapter.getRootAttribute('data-theme') || 'dark',
   accent: readLs('fm.accent') || '#ff751f',
   wall: readLs('fm.wall'),
   /* W19: foto de fondo (data-URL) y sidebar contraído (escritorio) */
@@ -161,11 +175,11 @@ export const store = reactive({
   wblur: parseInt(readLs('fm.wblur'), 10) || 0,
   micDev: readLs('fm.mic'),
   wallPanelOpen: false,
-  font: document.documentElement.getAttribute('data-font') || 'normal',
+  font: DomAdapter.getRootAttribute('data-font') || 'normal',
   /* W10: idioma de la interfaz (pre-paint setea <html lang> sin parpadeo) */
   /* W97: el idioma por defecto es INGLÉS; solo es español si el pre-paint
      (boot.js) lo determinó así — idioma del sistema o fm.lang guardado. */
-  lang: document.documentElement.getAttribute('lang') === 'es' ? 'es' : 'en',
+  lang: DomAdapter.getRootAttribute('lang') === 'es' ? 'es' : 'en',
   /* preferencias de chat (dispositivo): default encendido si no hay clave */
   prefs: {
     sound: readLs('fm.p.sound') !== '0',
@@ -208,14 +222,16 @@ export const store = reactive({
      pantalla. Lo levanta api.js con el 429 {spam:true} del server. */
   spamUntil: 0,
 
-  online: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  online: DomAdapter.getOnline(),
   toasts: [],
 });
 
 /* W38: fases del arranque, en orden — su texto y el progreso de la
    barra de la pantalla de carga (views/bootscreen.js). store.bootPhase
    guarda la clave de la fase activa; la avanzan bootstrap() (api.js)
-   y bootAll() (views/chat.js). */
+   y bootAll() (views/chat-shell.js). W120: el arranque real ya no pasa
+   por 'people' ni 'previews' (van en segundo plano), pero las fases se
+   conservan para la pantalla de carga y sus pruebas. */
 export const BOOT_PHASES = [
   { key: 'resources', progress: 0.15, txt: 'Descargando los recursos…' },
   { key: 'session', progress: 0.35, txt: 'Iniciando sesión…' },
@@ -285,7 +301,9 @@ export function settingsSlug(tab) {
 
 let nav = null;   // espejo de las entradas que empuja la app (atrás/cierre)
 
-function locPath() { return location.pathname + location.search; }
+function locPath() {
+  return DomAdapter.getLocationPathname() + DomAdapter.getLocationSearch();
+}
 
 function chatById(id) {
   if (!id) return null;
@@ -331,7 +349,7 @@ export function urlForState() {
   }
   const q = [];
   if (store.settingsOpen) {
-    const home = store.settingsAtHome && window.innerWidth <= 760;
+    const home = store.settingsAtHome && DomAdapter.getInnerWidth() <= 760;
     q.push('settings=' + (home ? 'main' : settingsSlug(store.settingsTab)));
   }
   if (store.jumpMsg) q.push('m=' + store.jumpMsg);
@@ -343,10 +361,10 @@ function writeUrl(path, mode) {
   if (locPath() === path) return;   // ya está ahí: nada que tocar
   if (mode === 'push') {
     nav.push(path);
-    history.pushState({ fm: 1, nav: nav.length - 1 }, '', path);
+    DomAdapter.pushState({ fm: 1, nav: nav.length - 1 }, '', path);
   } else {
     nav[nav.length - 1] = path;
-    history.replaceState({ fm: 1, nav: nav.length - 1 }, '', path);
+    DomAdapter.replaceState({ fm: 1, nav: nav.length - 1 }, '', path);
   }
 }
 
@@ -354,7 +372,7 @@ function closeUrl(want) {
    /* Cerrar desde la UI: si la entrada inferior ya es el destino, atrás
       (el historial queda limpio); si no (deep link), reemplazar. */
   if (nav && nav.length >= 2 && nav[nav.length - 2] === want) {
-    history.back();               // el popstate recorta nav (estado ya aplicado)
+    DomAdapter.historyBack();       // el popstate recorta nav (estado ya aplicado)
   } else {
     writeUrl(want, 'replace');
   }
@@ -444,14 +462,14 @@ function applyState(p) {
       /* W65: slugs semánticos (appearance, notifications, …). `1` sigue
          funcionando para enlaces viejos; `main` es la portada móvil. */
       if (rawSettings === 'main') {
-        store.settingsAtHome = window.innerWidth <= 760;
+        store.settingsAtHome = DomAdapter.getInnerWidth() <= 760;
       } else if (rawSettings === '1') {
-        store.settingsAtHome = window.innerWidth <= 760;
+        store.settingsAtHome = DomAdapter.getInnerWidth() <= 760;
       } else if (SETTINGS_TABS[rawSettings]) {
         store.settingsTab = SETTINGS_TABS[rawSettings];
         store.settingsAtHome = false;
       } else {
-        store.settingsAtHome = window.innerWidth <= 760;
+        store.settingsAtHome = DomAdapter.getInnerWidth() <= 760;
       }
     } else {
       store.settingsAtHome = false;
@@ -477,19 +495,20 @@ function applyState(p) {
 /** Lee la URL actual y aplica guardas. Se llama al arrancar; además
     convierte enlaces viejos #/ruta a la ruta real equivalente. */
 export function syncPath() {
-  if (location.hash && location.hash !== '#/') {
-    const legacy = location.hash.replace(/^#\/?/, '').split('?')[0];
+  const hash = DomAdapter.getLocationHash();
+  if (hash && hash !== '#/') {
+    const legacy = hash.replace(/^#\/?/, '').split('?')[0];
     const target = KNOWN_ROUTES.indexOf(legacy) >= 0 ? ROUTE_PATHS[legacy] : '/';
-    history.replaceState(null, '', target);
+    DomAdapter.replaceState(null, '', target);
   }
   nav = [locPath()];
   applyState(locPath());
 }
 
-window.addEventListener('popstate', function () {
+DomAdapter.addWindowEventListener('popstate', function () {
   const p = locPath();
   if (nav) {
-    const st = history.state;
+    const st = DomAdapter.getHistoryState();
     if (st && typeof st.nav === 'number' && st.nav < nav.length && nav[st.nav] === p) {
       nav = nav.slice(0, st.nav + 1);
     } else {
@@ -558,14 +577,12 @@ export function toast(msg, kind = 'info', onRetry) {
    pasa nada. */
 function syncNativeTheme() {
   try {
-    const cs = getComputedStyle(document.documentElement);
-    const header = String(cs.getPropertyValue('--header') || '').trim();
+    const header = String(DomAdapter.getRootComputedValue('--header') || '').trim();
     const color = header || (store.theme === 'light' ? '#f2f3f5' : '#2b2d31');
-    const metas = document.querySelectorAll('meta[name="theme-color"]');
-    for (let i = 0; i < metas.length; i++) metas[i].setAttribute('content', color);
+    DomAdapter.setMetaThemeColor(color);
   } catch (e) {}
   try {
-    const a = window.FoxinixAndroid;
+    const a = DomAdapter.getNativeBridge();
     if (a && typeof a.setSystemBars === 'function') {
       a.setSystemBars(store.theme === 'light');
     }
@@ -574,9 +591,9 @@ function syncNativeTheme() {
 
 export function setTheme(mode) {
   if (mode !== 'dark' && mode !== 'light' && mode !== 'black') return;
-  document.documentElement.setAttribute('data-theme', mode);
+  DomAdapter.setRootAttribute('data-theme', mode);
   store.theme = mode;
-  try { localStorage.setItem('fm.theme', mode); } catch (e) {}
+  try { StorageAdapter.setItem('fm.theme', mode); } catch (e) {}
   updateMetaContrast();
   syncNativeTheme();
 }
@@ -595,7 +612,7 @@ function applyAccent(hex) {
   const r = Math.round(R * 0.72),
         g = Math.round(G * 0.72),
         b = Math.round(B * 0.72);
-  const root = document.documentElement.style;
+  const root = DomAdapter.getRootStyle();
   root.setProperty('--accent', hex);
   root.setProperty('--accent-d', '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1));
   /* W9: tinte translúcido del acento (chips activos, hover de fila, etc.) */
@@ -607,7 +624,7 @@ export function setAccent(hex) {
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
   store.accent = hex;
   applyAccent(hex);
-  try { localStorage.setItem('fm.accent', hex); } catch (e) {}
+  try { StorageAdapter.setItem('fm.accent', hex); } catch (e) {}
 }
 
 /* W12: la hora y las palomitas se pintan del color que CONTRASTE con el
@@ -626,28 +643,25 @@ function lum(css) {
 }
 
 export function updateMetaContrast() {
-  const cs = getComputedStyle(document.documentElement);
-  const root = document.documentElement.style;
-  const mine = lum(cs.getPropertyValue('--bubble-me'));   /* acento oscurecido */
-  root.setProperty('--meta-mine', mine > 0.5 ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.92)');
-  const you = lum(cs.getPropertyValue('--bubble-you'));
-  root.setProperty('--meta-you', you > 0.5 ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.7)');
+  const mine = lum(DomAdapter.getRootComputedValue('--bubble-me'));   /* acento oscurecido */
+  DomAdapter.setRootStyle('--meta-mine', mine > 0.5 ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.92)');
+  const you = lum(DomAdapter.getRootComputedValue('--bubble-you'));
+  DomAdapter.setRootStyle('--meta-you', you > 0.5 ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.7)');
 }
 /* El pre-paint de index.html ya aplicó tema y acento: afinar al cargar. */
 updateMetaContrast();
 syncNativeTheme();
-if (window.addEventListener) window.addEventListener('load', syncNativeTheme);
+DomAdapter.addWindowEventListener('load', syncNativeTheme);
 setTimeout(syncNativeTheme, 0);
 
 /* '' = automático (el color del tema vía var(--bg)). */
 export function setWall(hex) {
   store.wall = hex || '';
-  const root = document.documentElement.style;
-  if (store.wall) root.setProperty('--wall', store.wall);
-  else root.removeProperty('--wall');
+  if (store.wall) DomAdapter.setRootStyle('--wall', store.wall);
+  else DomAdapter.removeRootStyle('--wall');
   try {
-    if (store.wall) localStorage.setItem('fm.wall', store.wall);
-    else localStorage.removeItem('fm.wall');
+    if (store.wall) StorageAdapter.setItem('fm.wall', store.wall);
+    else StorageAdapter.removeItem('fm.wall');
   } catch (e) {}
 }
 
@@ -656,17 +670,16 @@ export function setWall(hex) {
    pone sobre --wall con un velo oscuro para que las burbujas se lean. */
 export function setWallImg(dataUrl) {
   store.wallimg = dataUrl || '';
-  const root = document.documentElement.style;
   if (store.wallimg) {
-    root.setProperty('--wallimg', 'url("' + store.wallimg + '")');
-    document.documentElement.classList.add('wallimg');
+    DomAdapter.setRootStyle('--wallimg', 'url("' + store.wallimg + '")');
+    DomAdapter.addRootClass('wallimg');
   } else {
-    root.removeProperty('--wallimg');
-    document.documentElement.classList.remove('wallimg');
+    DomAdapter.removeRootStyle('--wallimg');
+    DomAdapter.removeRootClass('wallimg');
   }
   try {
-    if (store.wallimg) localStorage.setItem('fm.wallimg', store.wallimg);
-    else localStorage.removeItem('fm.wallimg');
+    if (store.wallimg) StorageAdapter.setItem('fm.wallimg', store.wallimg);
+    else StorageAdapter.removeItem('fm.wallimg');
   } catch (e) {}
 }
 
@@ -674,9 +687,9 @@ export function setWallImg(dataUrl) {
    El <html> lleva la clase desde boot.js para que no parpadee. */
 export function setSideCollapsed(v) {
   store.sideCollapsed = !!v;
-  if (store.sideCollapsed) document.documentElement.classList.add('side-collapsed');
-  else document.documentElement.classList.remove('side-collapsed');
-  try { localStorage.setItem('fm.side', store.sideCollapsed ? '1' : '0'); } catch (e) {}
+  if (store.sideCollapsed) DomAdapter.addRootClass('side-collapsed');
+  else DomAdapter.removeRootClass('side-collapsed');
+  try { StorageAdapter.setItem('fm.side', store.sideCollapsed ? '1' : '0'); } catch (e) {}
 }
 
 /* W20: opacidad del velo oscuro del fondo (0-100) y difuminado (0-20 px).
@@ -684,24 +697,22 @@ export function setSideCollapsed(v) {
    fondo y la conversación real se muevan juntas, en vivo. */
 export function setWallDim(v) {
   store.wdim = Math.max(0, Math.min(100, Math.round(+v) || 0));
-  document.documentElement.style
-    .setProperty('--wall-dim', (store.wdim / 100).toFixed(2));
-  try { localStorage.setItem('fm.wdim', String(store.wdim)); } catch (e) {}
+  DomAdapter.setRootStyle('--wall-dim', (store.wdim / 100).toFixed(2));
+  try { StorageAdapter.setItem('fm.wdim', String(store.wdim)); } catch (e) {}
 }
 
 export function setWallBlur(v) {
   store.wblur = Math.max(0, Math.min(20, Math.round(+v) || 0));
-  document.documentElement.style
-    .setProperty('--wall-blur', store.wblur + 'px');
-  try { localStorage.setItem('fm.wblur', String(store.wblur)); } catch (e) {}
+  DomAdapter.setRootStyle('--wall-blur', store.wblur + 'px');
+  try { StorageAdapter.setItem('fm.wblur', String(store.wblur)); } catch (e) {}
 }
 
 /* W20: micrófono preferido (deviceId; '' = el del sistema). */
 export function setMicDev(id) {
   store.micDev = id || '';
   try {
-    if (store.micDev) localStorage.setItem('fm.mic', store.micDev);
-    else localStorage.removeItem('fm.mic');
+    if (store.micDev) StorageAdapter.setItem('fm.mic', store.micDev);
+    else StorageAdapter.removeItem('fm.mic');
   } catch (e) {}
 }
 
@@ -710,7 +721,7 @@ export function setMicDev(id) {
 export function setPref(key, val) {
   if (!(key in store.prefs)) return;
   store.prefs[key] = !!val;
-  try { localStorage.setItem('fm.p.' + key, val ? '1' : '0'); } catch (e) {}
+  try { StorageAdapter.setItem('fm.p.' + key, val ? '1' : '0'); } catch (e) {}
 }
 
 /* W40: preferencia de valor libre (estilo de emojis: system/noto/
@@ -718,7 +729,7 @@ export function setPref(key, val) {
 export function setPrefStr(key, val) {
   if (!(key in store.prefs)) return;
   store.prefs[key] = val;
-  try { localStorage.setItem('fm.p.' + key, val); } catch (e) {}
+  try { StorageAdapter.setItem('fm.p.' + key, val); } catch (e) {}
 }
 
 /* Tamaño de letra: data-font lo aplica el CSS (--fs); el pre-paint lo
@@ -726,8 +737,8 @@ export function setPrefStr(key, val) {
 export function setFont(size) {
   if (size !== 'small' && size !== 'normal' && size !== 'large') return;
   store.font = size;
-  document.documentElement.setAttribute('data-font', size);
-  try { localStorage.setItem('fm.font', size); } catch (e) {}
+  DomAdapter.setRootAttribute('data-font', size);
+  try { StorageAdapter.setItem('fm.font', size); } catch (e) {}
 }
 
 /* ---------- W60: bloqueo de la sección Archivados ----------
@@ -769,15 +780,9 @@ function bytesToHex(buf) {
 
 function archiveDigest(pw) {
   const text = 'foxinix-archivo:' + pw;
-  if (window.crypto && window.crypto.subtle && window.TextEncoder) {
-    try {
-      const data = new TextEncoder().encode(text);
-      return window.crypto.subtle.digest('SHA-256', data).then(function (buf) {
-        return bytesToHex(buf);
-      }).catch(function () { return localHash(pw); });
-    } catch (e) { /* cae al hash local */ }
-  }
-  return Promise.resolve(localHash(pw));
+  return DomAdapter.digestSha256(text).then(function (buf) {
+    return buf ? bytesToHex(buf) : localHash(pw);
+  }).catch(function () { return localHash(pw); });
 }
 
 export function hasArchiveLock() {
@@ -787,7 +792,7 @@ export function hasArchiveLock() {
 export async function setArchiveLock(pw) {
   if (!pw || String(pw).length < 4) throw new Error('short');
   const hash = await archiveDigest(String(pw));
-  localStorage.setItem(ARCHIVE_LOCK_KEY, hash);
+  StorageAdapter.setItem(ARCHIVE_LOCK_KEY, hash);
   store.archiveHasLock = true;
   store.archiveUnlocked = true;
 }
@@ -800,7 +805,7 @@ export async function checkArchiveLock(pw) {
 }
 
 export function clearArchiveLock() {
-  try { localStorage.removeItem(ARCHIVE_LOCK_KEY); } catch (e) {}
+  try { StorageAdapter.removeItem(ARCHIVE_LOCK_KEY); } catch (e) {}
   store.archiveHasLock = false;
   store.archiveUnlocked = false;
   store.archiveLockPrompt = false;

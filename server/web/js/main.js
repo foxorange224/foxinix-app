@@ -4,6 +4,10 @@ import { store, syncPath, go as goRef, goReplace as goReplaceRef,
   setTheme, toggleTheme } from './store.js';
 import { bootstrap, loadSession, API_BASE } from './api.js';
 import { t, sysText } from './i18n.js';
+import { StorageAdapter } from './platform/storage.js';
+import { FileAdapter } from './platform/files.js';
+import { DomAdapter } from './platform/dom.js';
+import { HttpClient } from './platform/net.js';
 import {
   BootView, LoginView, RegisterView, ProfileView,
   VerifyView, ForgotView, ResetView,
@@ -36,7 +40,7 @@ const Root = {
   name: 'Root',
   setup() {
     const comp = Vue.computed(() => views[store.route] || LoginView);
-    const isOnline = () => typeof navigator !== 'undefined' && navigator.onLine !== false;
+    const isOnline = () => DomAdapter.getOnline();
     /* El overlay offline solo aparece si la conexión estuvo caída
        5+ segundos seguidos, así una reconexión rápida no lo muestra. */
     const offlineVisible = Vue.ref(false);
@@ -47,8 +51,7 @@ const Root = {
        (connect-src 'self'…) lo bloqueaba SIEMPRE: salía un aviso en
        consola en cada overlay y el motivo quedaba en 'internet'. */
     const checkInternet = function () {
-      return Promise.resolve(typeof navigator === 'undefined' ||
-                              navigator.onLine !== false);
+      return Promise.resolve(DomAdapter.getOnline());
     };
     Vue.watch(() => store.ws, (val) => {
       if (val === 'on' || val === 'connecting') {
@@ -70,14 +73,15 @@ const Root = {
          Foxinix.probe.offline('server')    → "Servidor caído"
          Foxinix.probe.offline('hide')       → cerrarlo
        Cancela el timer real para que no se cruce con una caída de verdad. */
-    window.Foxinix = window.Foxinix || {};
-    window.Foxinix.probe = window.Foxinix.probe || {};
-    window.Foxinix.probe.offline = function (reason) {
+    const foxGlobal = DomAdapter.getGlobal('Foxinix') || {};
+    foxGlobal.probe = foxGlobal.probe || {};
+    foxGlobal.probe.offline = function (reason) {
       if (offlineTimer) { clearTimeout(offlineTimer); offlineTimer = null; }
       if (reason === 'hide') { offlineVisible.value = false; return; }
       offlineReason.value = reason === 'internet' ? 'internet' : 'server';
       offlineVisible.value = true;
     };
+    DomAdapter.setGlobal('Foxinix', foxGlobal);
     Vue.onMounted(() => {
       // Orden: sesión → URL inicial (deep links) → arranque.
       loadSession();
@@ -85,8 +89,8 @@ const Root = {
       bootstrap();
       // W62: check for new version (web + APK)
       setTimeout(() => {
-        fetch(API_BASE + '/version').then(r => r.json()).then(v => {
-          const isAndroid = !!(window.FoxinixAndroid);
+        HttpClient.fetch(API_BASE + '/version').then(r => r.json()).then(v => {
+          const isAndroid = !!DomAdapter.getNativeBridge();
           const srvWeb = v.web_version || '';
           const srvApk = v.apk_version || '';
           /* W95: primera visita (sin fm.appVersion) = instalación nueva:
@@ -97,13 +101,13 @@ const Root = {
              si fm.apkVersion vacío, siembra sin ofrecer nada).
              Solo un usuario CON versión guardada distinta a la del
              servidor ve la barra (o la recarga si está en background). */
-          const localWeb = localStorage.getItem('fm.appVersion');
+          const localWeb = StorageAdapter.getItem('fm.appVersion');
           if (srvWeb && !localWeb) {
-            localStorage.setItem('fm.appVersion', srvWeb);      // nueva instalación: silencio
+            StorageAdapter.setItem('fm.appVersion', srvWeb);      // nueva instalación: silencio
           } else if (srvWeb && localWeb !== srvWeb) {
-            if (document.hidden) {
-              localStorage.setItem('fm.appVersion', srvWeb);
-              window.location.reload();
+            if (DomAdapter.getHidden()) {
+              StorageAdapter.setItem('fm.appVersion', srvWeb);
+              DomAdapter.reload();
             } else {
               store.webUpdate = srvWeb;
             }
@@ -116,15 +120,15 @@ const Root = {
                cargan), así que se siembra con la versión del servidor y no
                se ofrece una "actualización" contra sí misma. Con valor
                previo (descarga hecha o versión real) se compara normal. */
-            const storedApk = localStorage.getItem('fm.apkVersion');
+            const storedApk = StorageAdapter.getItem('fm.apkVersion');
             if (!storedApk) {
-              localStorage.setItem('fm.apkVersion', srvApk);
+              StorageAdapter.setItem('fm.apkVersion', srvApk);
             } else if (storedApk !== srvApk) {
               /* W94: "Recordar más tarde" persiste por versión
                  (fm.apkSeen): con la MISMA APK el modal no vuelve a
                  salir en cada entrada; al publicar una nueva —una
                  actualización real— vuelve a avisar. */
-              if ((localStorage.getItem('fm.apkSeen') || '') !== srvApk) {
+              if ((StorageAdapter.getItem('fm.apkSeen') || '') !== srvApk) {
                 store.versionInfo = v;
                 store.versionUpdate = true;
               }
@@ -139,7 +143,7 @@ const Root = {
          64 bits; los dispositivos de 32 bits puros reciben la suya. */
       const pickApkUrl = async (v) => {
         try {
-          const uad = navigator.userAgentData;
+          const uad = DomAdapter.getUserAgentData();
           if (uad && uad.getHighEntropyValues) {
             const hi = await uad.getHighEntropyValues(['bitness']);
             if (hi && hi.bitness === '32') {
@@ -152,19 +156,52 @@ const Root = {
         const startApkDownload = async () => {
       const v = store.versionInfo;
       if (!v) return;
+      /* Evitar descargas concurrentes: si ya hay una en curso, salir. */
+      if (store.versionDownloading) return;
       const apkUrl = await pickApkUrl(v);
       if (!apkUrl) return;
       store.versionDownloading = true;
       store.versionProgress = 0;
       store.versionError = false;
-      window.__foxinixApkProgress = (p) => { store.versionProgress = p; if (p >= 100) { store.versionDownloading = false; store.versionUpdate = false; localStorage.setItem('fm.apkVersion', v.apk_version); } };
-      window.__foxinixApkDone = (ok) => { store.versionDownloading = false; if (!ok) { store.versionError = true; } else { store.versionUpdate = false; localStorage.setItem('fm.apkVersion', v.apk_version); } };
-      if (window.FoxinixAndroid && window.FoxinixAndroid.downloadApk) {
-        window.FoxinixAndroid.downloadApk(apkUrl);
+      /* W94: establecer handlers globales para el puente nativo.
+         Se limpian al finalizar (en los handlers mismos) para evitar
+         huérfanos si se inicia otra descarga. */
+      DomAdapter.setGlobal('__foxinixApkProgress', (p) => {
+        store.versionProgress = p;
+        if (p >= 100) {
+          store.versionDownloading = false;
+          store.versionUpdate = false;
+          StorageAdapter.setItem('fm.apkVersion', v.apk_version);
+          DomAdapter.setGlobal('__foxinixApkProgress', null);
+          DomAdapter.setGlobal('__foxinixApkDone', null);
+        }
+      });
+      DomAdapter.setGlobal('__foxinixApkDone', (ok) => {
+        store.versionDownloading = false;
+        if (!ok) { store.versionError = true; }
+        else { store.versionUpdate = false; StorageAdapter.setItem('fm.apkVersion', v.apk_version); }
+        DomAdapter.setGlobal('__foxinixApkProgress', null);
+        DomAdapter.setGlobal('__foxinixApkDone', null);
+      });
+      const nativeBridge = DomAdapter.getNativeBridge();
+      if (nativeBridge && nativeBridge.downloadApk) {
+        nativeBridge.downloadApk(apkUrl);
+        return;
+      }
+      /* GitHub no manda cabeceras CORS: si el APK está en otro origen el
+         fetch falla siempre. En ese caso se navega directamente (la
+         navegación no exige CORS y el navegador descarga el archivo). */
+      if (!DomAdapter.isSameOrigin(apkUrl)) {
+        store.versionDownloading = false;
+        store.toasts.push({
+          id: Date.now(), kind: 'info',
+          msg: 'Se abrirá la descarga del APK en el navegador',
+        });
+        DomAdapter.navigate(apkUrl);
         return;
       }
       try {
-        const res = await fetch(apkUrl);
+        const res = await HttpClient.fetch(apkUrl, { timeout: 300000, credentials: 'omit' });
         const total = +res.headers.get('Content-Length') || 0;
         const reader = res.body.getReader();
         let received = 0;
@@ -176,29 +213,40 @@ const Root = {
           received += value.length;
           if (total) store.versionProgress = Math.round((received/total)*100);
         }
-        const blob = new Blob(chunks);
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
+        const blob = FileAdapter.createBlob(chunks);
+        const url = FileAdapter.createObjectURL(blob);
+        const a = DomAdapter.createElement('a');
+        if (!a) throw new Error('no anchor');
         a.href = url;
         a.download = 'Foxinix.apk';
         a.click();
-        URL.revokeObjectURL(url);
+        FileAdapter.revokeObjectURL(url);
         store.versionUpdate = false;
-        localStorage.setItem('fm.apkVersion', v.apk_version);
+        StorageAdapter.setItem('fm.apkVersion', v.apk_version);
       } catch(e) {
+        /* GitHub no manda cabeceras CORS: el fetch del APK falla siempre
+           en el navegador. Como fallback se NAVEGA a la URL: la
+           navegación no exige CORS y el navegador descarga el archivo
+           (Content-Disposition: attachment). */
         store.versionDownloading = false;
-        store.toasts.push({id: Date.now(), kind: 'err', msg: 'Error al descargar actualización' });
+        DomAdapter.setGlobal('__foxinixApkProgress', null);
+        DomAdapter.setGlobal('__foxinixApkDone', null);
+        store.toasts.push({
+          id: Date.now(), kind: 'info',
+          msg: 'Se abrirá la descarga del APK en el navegador',
+        });
+        DomAdapter.navigate(apkUrl);
       }
     };
     /* W94: recarga de versión web bajo el control del usuario. */
     const applyWebUpdate = function () {
-      if (store.webUpdate) localStorage.setItem('fm.appVersion', store.webUpdate);
-      window.location.reload();
+      if (store.webUpdate) StorageAdapter.setItem('fm.appVersion', store.webUpdate);
+      DomAdapter.reload();
     };
     /* W94: snooze persistente del modal APK (una vez por versión). */
     const snoozeApk = function () {
       if (store.versionInfo && store.versionInfo.apk_version) {
-        localStorage.setItem('fm.apkSeen', store.versionInfo.apk_version);
+        StorageAdapter.setItem('fm.apkSeen', store.versionInfo.apk_version);
       }
       store.versionUpdate = null;
       store.versionError = false;
@@ -294,26 +342,26 @@ function refreshTitle() {
   let n = 0;
   const chats = store.chats || [];
   for (let i = 0; i < chats.length; i++) n += chats[i].unread || 0;
-  document.title = n > 0
+  DomAdapter.setDocumentTitle(n > 0
     ? '(' + (n > 999 ? '999+' : n) + ') Foxinix'
-    : 'Foxinix';
+    : 'Foxinix');
 }
 Vue.watchEffect(refreshTitle);
-document.addEventListener('visibilitychange', refreshTitle);
+DomAdapter.addEventListener('visibilitychange', refreshTitle);
 
 /* W34d: el (N) del título sólo se quita al VISITAR el chat — al volver
    a la pestaña con un chat activo no leído cuenta como visita; con la
    pestaña oculta los mensajes ya no se confirman solos
    (finishIncoming no manda seen si document.hidden). */
-document.addEventListener('visibilitychange', function () {
-  if (document.hidden) return;
+DomAdapter.addEventListener('visibilitychange', function () {
+  if (DomAdapter.getHidden()) return;
   if (store.activeChatId) markChatRead(store.activeChatId);
 });
 
 /* W70: al volver la red no hay por qué esperar al backoff de la WS (hasta
    30 s): si el arranque quedó colgado sin usuario cacheado se relanza, y
    la conexión se reintenta de inmediato. */
-window.addEventListener('online', function () {
+DomAdapter.addWindowEventListener('online', function () {
   if (store.hasSession && !store.user && store.route !== 'verify') bootstrap();
   reconnectNow();
 });
@@ -332,15 +380,10 @@ Vue.watch(function () { return store.user && store.user.id; },
    precarga el lote completo de Twemoji si el usuario lo usa (con
    'system' no se descarga NADA de emoji; 'noto' lo baja el cliente
    en idle con prefetchEmojis). */
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(function () {});
+if (DomAdapter.hasServiceWorker()) {
+  DomAdapter.registerServiceWorker('/sw.js').catch(function () {});
   const tellStyle = function () {
-    const msg = { type: 'emo-style', style: store.prefs.emo };
-    const c = navigator.serviceWorker.controller;
-    if (c) { c.postMessage(msg); return; }
-    navigator.serviceWorker.ready.then(function (reg) {
-      if (reg.active) reg.active.postMessage(msg);
-    }).catch(function () {});
+    DomAdapter.postToServiceWorker({ type: 'emo-style', style: store.prefs.emo });
   };
   tellStyle();
   /* W40: al cambiar el estilo en Ajustes se avisa al SW y se lanza
@@ -357,9 +400,9 @@ if ('serviceWorker' in navigator) {
    ante cada cambio del usuario en Ajustes. */
 function applyNoAnim() {
   if (store.prefs.noAnim) {
-    document.documentElement.classList.add('no-anim');
+    DomAdapter.addRootClass('no-anim');
   } else {
-    document.documentElement.classList.remove('no-anim');
+    DomAdapter.removeRootClass('no-anim');
   }
 }
 applyNoAnim();
@@ -367,12 +410,12 @@ Vue.watch(function () { return store.prefs.noAnim; }, applyNoAnim);
 
 /* Ayuda de prueba/desarrollo: permite conducir la UI desde fuera
    (herramientas de screenshot, tests). No usar en lógica de producto. */
-window.__fm = { store, go: goRef, goReplace: goReplaceRef, bootstrap,
+DomAdapter.setGlobal('__fm', { store, go: goRef, goReplace: goReplaceRef, bootstrap,
                 theme: setTheme, toggleTheme,
                 rt: { start: startWS, stop: stopWS },
                 dl: { dlCategory, saveDownload, saveDownloadToDevice,
                       listDownloads, deleteDownload, hasDownload,
                       clearDownloads, autoDlPrefs, setAutoDl,
                       types: DL_TYPES },
-                mediadl: { startDownload } };
+                mediadl: { startDownload } });
 

@@ -23,6 +23,8 @@ import { t } from './i18n.js';
 import { ensurePermission } from './permissions.js';
 /* W63: tono de llamada elegido en Ajustes. */
 import { selectedToneSrc } from './tones.js';
+import { DomAdapter } from './platform/dom.js';
+import { MediaAdapter } from './platform/media.js';
 
 let sendFn = null;          // lo inyecta realtime.js (su send() privado)
 let pc = null;              // PeerConnection del 1:1
@@ -56,7 +58,7 @@ export function initCall(send) { sendFn = send; }
 export function getLocalStream() { return localStream; }
 export function getLocalPreviewStream() { return screenStream || localStream; }
 export function getRemoteStream() { return remoteStream; }
-export function getPeerStream(peerId) { return groupStreams.get(Number(peerId)) || null; }
+export function getPeerStream(peerId) { return groupStreams.get(String(peerId)) || null; }
 export function isGroupCall() { return !!(store.call && store.call.group); }
 
 /* ------------------------------------------------- tono (WebAudio) */
@@ -121,9 +123,10 @@ function startRing() {
     } catch (e) { /* cae al pitido */ }
   }
   try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!actx) actx = new AC();
+    if (!actx) {
+      actx = MediaAdapter.createAudioContext();
+      if (!actx) return;
+    }
     const pair = function () {
       beep(660, 0.35);
       setTimeout(function () { beep(520, 0.35); }, 480);
@@ -195,13 +198,14 @@ function iceServers() {
   /* Permite añadir TURN sin tocar el código: window.FOXINIX_ICE_SERVERS
      = [{urls:'turn:...', username:'...', credential:'...'}, ...].
      En redes móviles/NAT restrictivas STUN solo no basta. */
-  const custom = window.FOXINIX_ICE_SERVERS;
+  const custom = DomAdapter.getGlobal('FOXINIX_ICE_SERVERS');
   if (Array.isArray(custom) && custom.length) return custom;
   return [{ urls: 'stun:stun.l.google.com:19302' }];
 }
 
 function newPC(chatId, video) {
-  const P = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+  const P = MediaAdapter.getPeerConnectionCtor();
+  if (!P) throw new Error('WebRTC no disponible en esta plataforma');
   pc = new P({ iceServers: iceServers() });
   pc.onicecandidate = function (ev) {
     sendFn({
@@ -219,7 +223,7 @@ function newPC(chatId, video) {
        en flujos distintos: el panel podía quedarse solo con el video y
        no sonaba la llamada de voz. */
     if (!remoteStream) {
-      const MS = window.MediaStream || window.webkitMediaStream;
+      const MS = MediaAdapter.getMediaStreamCtor();
       remoteStream = MS ? new MS() : null;
     }
     if (remoteStream && ev.track) {
@@ -292,12 +296,12 @@ function audioConstraints() {
 }
 
 function acquireMedia(wantVideo) {
-  return navigator.mediaDevices.getUserMedia({
+  return MediaAdapter.getUserMedia({
     audio: audioConstraints(),
     video: wantVideo ? videoConstraints() : false,
   }).catch(function (err) {
     if (!wantVideo) throw err;
-    return navigator.mediaDevices.getUserMedia({
+    return MediaAdapter.getUserMedia({
       audio: audioConstraints(), video: false,
     });
   });
@@ -333,7 +337,7 @@ function groupSend(type, extra) {
 /* W64: presencia de salas drop-in. No es una llamada entrante ni suena:
    solo alimenta el botón verde y el contador. */
 function handleGroupCallState(ev) {
-  const cid = Number(ev.chat_id || 0);
+  const cid = String(ev.chat_id || '');
   if (!cid) return;
   const count = Number(ev.count || 0);
   if (!count) {
@@ -345,7 +349,7 @@ function handleGroupCallState(ev) {
     callId: String(ev.call_id || ''),
     count: count,
     video: !!ev.video,
-    host: Number(ev.host || 0),
+    host: String(ev.host || ''),
   };
 }
 
@@ -360,14 +364,14 @@ function ensureGroupPeer(profile) {
   if (!store.call.peers) store.call.peers = [];
   let peer = null;
   for (let i = 0; i < store.call.peers.length; i++) {
-    if (Number(store.call.peers[i].id) === Number(profile.id)) {
+    if (String(store.call.peers[i].id) === String(profile.id)) {
       peer = store.call.peers[i];
       break;
     }
   }
   if (!peer) {
     peer = {
-      id: Number(profile.id), username: profile.username || '',
+      id: String(profile.id), username: profile.username || '',
       display_name: profile.display_name || profile.username || '',
       avatar_url: profile.avatar_url || '', banner_url: profile.banner_url || '',
       banner_position: profile.banner_position,
@@ -385,7 +389,7 @@ function ensureGroupPeer(profile) {
 }
 
 function removeGroupPeer(peerId, keepCall) {
-  const id = Number(peerId);
+  const id = String(peerId);
   const ent = groupPCs.get(id);
   if (ent) {
     try { ent.pc.close(); } catch (e) {}
@@ -394,7 +398,7 @@ function removeGroupPeer(peerId, keepCall) {
   groupStreams.delete(id);
   if (store.call && store.call.group && store.call.peers) {
     for (let i = store.call.peers.length - 1; i >= 0; i--) {
-      if (Number(store.call.peers[i].id) === id) store.call.peers.splice(i, 1);
+      if (String(store.call.peers[i].id) === id) store.call.peers.splice(i, 1);
     }
     store.call.remote = store.call.peers.length > 0;
   }
@@ -402,18 +406,19 @@ function removeGroupPeer(peerId, keepCall) {
 }
 
 function newGroupPC(peerId) {
-  const P = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+  const P = MediaAdapter.getPeerConnectionCtor();
+  if (!P) throw new Error('WebRTC no disponible en esta plataforma');
   const pcg = new P({ iceServers: iceServers() });
   const ent = { pc: pcg, stream: null, ice: [], video: false, connected: false };
-  const waiting = groupIceWait.get(Number(peerId));
+  const waiting = groupIceWait.get(String(peerId));
   if (waiting && waiting.length) {
     ent.ice = waiting.slice();
-    groupIceWait.delete(Number(peerId));
+    groupIceWait.delete(String(peerId));
   }
-  groupPCs.set(Number(peerId), ent);
+  groupPCs.set(String(peerId), ent);
   pcg.onicecandidate = function (ev) {
     groupSend('call_ice', {
-      to: Number(peerId),
+      to: String(peerId),
       candidate: ev.candidate ? {
         candidate: ev.candidate.candidate,
         sdpMid: ev.candidate.sdpMid,
@@ -423,9 +428,9 @@ function newGroupPC(peerId) {
   };
   pcg.ontrack = function (ev) {
     if (!ent.stream) {
-      const MS = window.MediaStream || window.webkitMediaStream;
+      const MS = MediaAdapter.getMediaStreamCtor();
       ent.stream = MS ? new MS() : null;
-      if (ent.stream) groupStreams.set(Number(peerId), ent.stream);
+      if (ent.stream) groupStreams.set(String(peerId), ent.stream);
     }
     if (ent.stream && ev.track) {
       let dup = false;
@@ -485,15 +490,16 @@ function flushGroupIce(ent) {
 }
 
 function groupOffer(peerId) {
-  if (!store.call || !store.call.group || groupPCs.has(Number(peerId))) return;
-  const ent = newGroupPC(peerId);
+  if (!store.call || !store.call.group || groupPCs.has(String(peerId))) return;
+  let ent = null;
+  try { ent = newGroupPC(peerId); } catch (e) { return; }
   addLocalTracks(ent);
   ent.pc.createOffer()
     .then(function (offer) { return ent.pc.setLocalDescription(offer); })
     .then(function () {
       if (!store.call || !store.call.group) return;
       groupSend('call_offer', {
-        to: Number(peerId), sdp: ent.pc.localDescription.sdp,
+        to: String(peerId), sdp: ent.pc.localDescription.sdp,
         video: !!store.call.video,
       });
     })
@@ -502,11 +508,11 @@ function groupOffer(peerId) {
 
 function groupAnswer(ev) {
   if (!store.call || !store.call.group || !ev.from || !ev.sdp) return;
-  const pid = Number(ev.from.id);
+  const pid = String(ev.from.id);
   const peer = ensureGroupPeer(ev.from);
   let ent = groupPCs.get(pid);
   if (!ent) {
-    ent = newGroupPC(pid);
+    try { ent = newGroupPC(pid); } catch (e) { return; }
     addLocalTracks(ent);
   }
   const isRenegotiation = !!ent.pc.remoteDescription;
@@ -526,7 +532,7 @@ function groupAnswer(ev) {
 
 function groupAnswerReceived(ev) {
   if (!store.call || !store.call.group || !ev.from || !ev.sdp) return;
-  const pid = Number(ev.from.id);
+  const pid = String(ev.from.id);
   const ent = groupPCs.get(pid);
   if (!ent) return;
   ent.pc.setRemoteDescription({ type: 'answer', sdp: ev.sdp })
@@ -536,7 +542,7 @@ function groupAnswerReceived(ev) {
 
 function groupIce(ev) {
   if (!store.call || !store.call.group || !ev.from || !ev.candidate) return;
-  const pid = Number(ev.from.id);
+  const pid = String(ev.from.id);
   const ent = groupPCs.get(pid);
   if (!ent) {
     let q = groupIceWait.get(pid);
@@ -565,8 +571,7 @@ export async function startGroupCall(chat, video) {
   if (starting) { toast(t('Ya hay una llamada en curso')); return; }
   let ok = false;
   try {
-    ok = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
-            (window.RTCPeerConnection || window.webkitRTCPeerConnection));
+    ok = MediaAdapter.canCall();
   } catch (e) { ok = false; }
   if (!ok) { toast(t('No se pudo iniciar la llamada')); return; }
   starting = true;
@@ -635,8 +640,7 @@ export async function joinGroupCall(chat) {
   if (starting) { toast(t('Ya hay una llamada en curso')); return; }
   let ok = false;
   try {
-    ok = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
-            (window.RTCPeerConnection || window.webkitRTCPeerConnection));
+    ok = MediaAdapter.canCall();
   } catch (e) { ok = false; }
   if (!ok) { toast(t('No se pudo iniciar la llamada')); return; }
   starting = true;
@@ -686,7 +690,7 @@ function handleGroupCallEvent(ev) {
   if (!c || !c.group || c.chatId !== ev.chat_id || c.callId !== ev.call_id) return;
 
   if (ev.type === 'call_join') {
-    if (!ev.from || Number(ev.from.id) === Number(store.user && store.user.id)) return;
+    if (!ev.from || String(ev.from.id) === String(store.user && store.user.id)) return;
     ensureGroupPeer(ev.from);
     if (c.state === 'outgoing') c.state = 'connecting';
     groupOffer(ev.from.id);
@@ -705,7 +709,7 @@ function handleGroupCallEvent(ev) {
     return;
   }
   if (ev.type === 'call_hangup') {
-    const fromId = ev.from && ev.from.id ? Number(ev.from.id) : 0;
+    const fromId = ev.from && ev.from.id ? String(ev.from.id) : '';
     if (ev.reason === 'ended' || (!fromId && !ev.reason)) {
       endCall(ev.reason === 'ended' ? null : 'failed');
       return;
@@ -754,8 +758,7 @@ export async function startCall(chat, video) {
   const peer = chat.title || null;
   let ok = false;
   try {
-    ok = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
-            (window.RTCPeerConnection || window.webkitRTCPeerConnection));
+    ok = MediaAdapter.canCall();
   } catch (e) { ok = false; }
   if (!ok) { toast(t('No se pudo iniciar la llamada')); return; }
   if (starting) { toast(t('Ya hay una llamada en curso')); return; }
@@ -966,8 +969,7 @@ export async function shareScreen() {
   const c = store.call;
   if (!c) return;
   if (c.screen) { stopScreenShare(); return; }
-  const md = navigator.mediaDevices;
-  if (!md || typeof md.getDisplayMedia !== 'function') {
+  if (!MediaAdapter.canShareScreen()) {
     toast(t('Compartir pantalla no está disponible'), 'err');
     return;
   }
@@ -976,7 +978,7 @@ export async function shareScreen() {
     return;
   }
   try {
-    const stream = await md.getDisplayMedia({
+    const stream = await MediaAdapter.getDisplayMedia({
       video: {
         width: { ideal: 854, max: 854 },
         height: { ideal: 480, max: 480 },
@@ -1110,6 +1112,6 @@ export function handleCallEvent(ev) {
 /* W28h: al recargar o cerrar la pestaña con una llamada abierta, avisar
    al otro lado (best-effort: el WS suele alcanzar a enviarlo antes de
    morir; si no, el peer lo corta con su timeout de conexión). */
-window.addEventListener('pagehide', function () {
+DomAdapter.addWindowEventListener('pagehide', function () {
   if (store.call) abortCall('hangup');
 });
