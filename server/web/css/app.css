@@ -620,14 +620,13 @@ html.no-anim *::after {
 }
 
 /* ---------- sidebar ---------- */
-/* W6: más angosto para dejar lugar al chat (la columna de mensajes
-   también se limita a 820px centrados más abajo). Se edita ACÁ y no al
-   final del archivo: el media query móvil (≤760px, más abajo) debe seguir
+/* W6: columna lateral estilo WhatsApp (más estrecha para dejar lugar al
+   chat). Se edita ACÁ; el media query móvil (≤760px) debe seguir
    ganándole con width:100%. */
 .sidebar {
-  width: 32%;
-  min-width: 280px;
-  max-width: 340px;
+  width: 26%;
+  min-width: 240px;
+  max-width: 300px;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -656,9 +655,9 @@ html.no-anim *::after {
    del sidebar (store.wallPanelOpen cambia el v-if); en celular (≤760px)
    es una hoja inferior, como pedían. */
 .wall-panel {
-  width: 32%;
-  min-width: 280px;
-  max-width: 340px;
+  width: 26%;
+  min-width: 240px;
+  max-width: 300px;
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -743,17 +742,17 @@ input[type="range"].wp-range::-moz-range-thumb {
 }
 .mic-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
 
-/* W9: cabecera del sidebar 48px, como la de Discord */
+/* W9: cabecera del sidebar 44px (más compacta, estilo WhatsApp) */
 .side-head {
   display: flex;
   align-items: center;
-  height: 48px;
-  padding: 0 8px 0 14px;
+  height: 44px;
+  padding: 0 8px 0 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
   flex: none;
 }
-.side-logo { height: 40px; width: auto; flex: none; display: block; }
+.side-logo { height: 36px; width: auto; flex: none; display: block; }
 
 .icon-btn {
   display: inline-flex;
@@ -862,15 +861,15 @@ input[type="range"].wp-range::-moz-range-thumb {
 
 .chat-list { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 8px; }
 
-/* W9: filas estilo Discord — sin separadores, radio 8px, hover sutil */
+/* W9: filas estilo WhatsApp — sin separadores, radio 10px, hover sutil */
 .chat-item {
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 10px;
+  padding: 8px 10px;
   background: none;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   color: inherit;
   text-align: left;
   transition: background .12s;
@@ -881,15 +880,15 @@ input[type="range"].wp-range::-moz-range-thumb {
 .ci-main { flex: 1; min-width: 0; }
 .ci-top { display: flex; justify-content: space-between; align-items: baseline; }
 .ci-name {
-  font-weight: 500;
-  font-size: 1rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ci-time { font-size: 0.75rem; color: var(--t2); flex: none; }
 .ci-bot { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
 .ci-prev {
   flex: 1; min-width: 0;
-  font-size: 0.875rem; color: var(--t2);
+  font-size: 0.8125rem; color: var(--t2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .badge {
@@ -1073,17 +1072,17 @@ html.native-bg *::after {
   position: relative;
 }
 
-/* W9: cabecera 48px con sombra de 1px (Discord) en vez de línea dura */
+/* W9: cabecera 44px con sombra sutil (estilo WhatsApp) */
 .chat-head {
   display: flex;
   align-items: center;
-  height: 48px;
-  padding: 0 14px;
+  height: 44px;
+  padding: 0 12px;
   background: var(--chat-bg);
-  box-shadow: 0 1px 0 rgba(4, 4, 5, .2), 0 1.5px 0 rgba(6, 6, 7, .05);
+  box-shadow: 0 1px 0 rgba(4, 4, 5, .2);
   flex: none;
 }
-.back { display: none; margin-left: -6px; position: relative; }
+.back { display: none; margin-left: -4px; position: relative; }
 /* W57: actividad sin leer en otros chats; discreto, sobre el botón atrás. */
 .back-unread {
   position: absolute;
@@ -1128,57 +1127,16 @@ html.native-bg *::after {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px 6% 10px;
+  padding: 12px 4% 8px;
   display: flex;
   flex-direction: column;
 }
 
-/* W27h: "Cargando…" de la conversación — flex:1 llena la zona de
-   mensajes visible y centra el contenido justo encima del composer */
-.msgs-load {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--t2);
-  font-size: 0.9375rem;
-}
-.msgs-load > * + * { margin-left: 8px; }
-
-.load-older {
-  align-self: center;
-  font-size: 0.8125rem;
-  color: var(--t2);
-  background: var(--panel2);
-  padding: 5px 12px;
-  border-radius: 8px;
-  margin-bottom: 6px;
-}
-button.load-older {
-  border: 0;
-  cursor: pointer;
-  font-family: inherit;
-}
-button.load-older:hover { color: var(--t1); background: var(--row-hover); }
-
-.day-pill {
-  align-self: center;
-  margin: 14px 0 4px;
-  background: var(--panel2);
-  color: var(--t2);
-  font-size: 0.75rem;
-  font-weight: 500;
-  padding: 4px 12px;
-  border-radius: 8px;
-  box-shadow: var(--shadow);
-}
-.day-pill:first-child { margin-top: 0; }
-
-.msg { display: flex; gap: 8px; margin-top: 6px; }
+.msg { display: flex; gap: 8px; margin-top: 4px; }
 /* W29a: los mensajes nuevos aparecen "agrandándose" (sólo
    transform/opacity: FF78 no permite otras propiedades animables) */
 @keyframes msgIn {
-  from { opacity: 0; transform: scale(.86) translateY(8px); }
+  from { opacity: 0; transform: scale(.86) translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 .msg.anim { animation: msgIn .2s ease-out; }
@@ -1189,8 +1147,8 @@ button.load-older:hover { color: var(--t1); background: var(--row-hover); }
    foto o letra— va al lado de la burbuja, con una flechita que apunta
    al avatar desde la burbuja. */
 .msg-av {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   flex: none;
   align-self: flex-start;
@@ -1202,30 +1160,30 @@ button.load-older:hover { color: var(--t1); background: var(--row-hover); }
 .msg-av.is-av { background: var(--panel2); color: var(--t2); }
 .msg-av.is-av.has-photo { background: transparent; }
 .msg-av img { width: 100%; height: 100%; object-fit: cover; }
-.msg-av i { font-style: normal; line-height: 1; font-size: 0.75rem; font-weight: 700; }
+.msg-av i { font-style: normal; line-height: 1; font-size: 0.7rem; font-weight: 700; }
 /* W29c: fila de "escribiendo…" con nombre (+ avatares apilados) */
 .typ-row { align-items: flex-end; }
 /* W37a: aparece/desaparece con desvanecido + leve impulso (sin brusco) */
 .typ-enter-active { transition: opacity .2s ease, transform .2s ease; }
 .typ-leave-active { transition: opacity .2s ease, transform .2s ease; }
-.typ-enter-from, .typ-leave-to { opacity: 0; transform: translateY(8px); }
+.typ-enter-from, .typ-leave-to { opacity: 0; transform: translateY(6px); }
 .typ-enter-to, .typ-leave-from { opacity: 1; transform: none; }
 .typ-move { transition: transform .2s ease; }
 .typing-line { display: flex; align-items: center; }
 .typ-txt { margin-left: 8px; font-size: 0.8125rem; color: var(--t2); }
-.typ-avs { position: relative; width: 34px; height: 24px; margin-right: 6px; flex: none; }
+.typ-avs { position: relative; width: 30px; height: 22px; margin-right: 6px; flex: none; }
 .typ-avs img {
   position: absolute;
   bottom: 0;
   left: 0;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   border: 2px solid var(--bg);
   object-fit: cover;
 }
-.typ-avs img:nth-child(2) { left: 7px; }
-.typ-avs img:nth-child(3) { left: 14px; }
+.typ-avs img:nth-child(2) { left: 6px; }
+.typ-avs img:nth-child(3) { left: 12px; }
 /* W29c: pelotita de "escribiendo…" (lista de chats y de miembros) */
 .ci-typing { display: inline-flex; align-items: center; flex: none; margin-right: 6px; }
 .ci-typing i {
@@ -1258,12 +1216,11 @@ button.load-older:hover { color: var(--t1); background: var(--row-hover); }
 .bubble {
   position: relative;
   background: var(--bubble-you);
-  border-radius: var(--radius);   /* W9: 8px, radio de tarjeta Discord */
-  padding: 6px 9px 7px;
+  border-radius: var(--radius);   /* W9: 8px, radio de tarjeta WhatsApp */
+  padding: 5px 8px 6px;
   box-shadow: var(--shadow);
-  /* W7: un poco más anchas para que la hora entre cómoda */
   max-width: min(72%, 620px);
-  min-width: 74px;
+  min-width: 70px;
 }
 /* W66: flechita en la burbuja que apunta al avatar del remitente.
    Solo en mensajes con avatar y hora (clase .has-av en .msg).
@@ -1283,13 +1240,13 @@ button.load-older:hover { color: var(--t1); background: var(--row-hover); }
 }
 /* W66: la burbuja propia se alinea a la derecha; el avatar va a su
    derecha (justo después, con el gap del flex). Cuando NO hay avatar,
-   se reserva el mismo espacio (28px avatar + 8px gap) para que la
+   se reserva el mismo espacio (26px avatar + 8px gap) para que la
    burbuja quede en la misma línea que los mensajes con avatar. */
-.msg.mine:not(.has-av) .bubble { margin-right: 36px; }
+.msg.mine:not(.has-av) .bubble { margin-right: 34px; }
 /* W66: los entrantes sin avatar (continuaciones sin nombre ni hora)
    reservan la misma columna para que TODAS las burbujas del remitente
    arranquen en la misma línea. */
-.msg:not(.mine):not(.system):not(.has-av) .bubble { margin-left: 36px; }
+.msg:not(.mine):not(.system):not(.has-av) .bubble { margin-left: 34px; }
 .msg.mine .bubble {
   background: var(--bubble-me);
   color: var(--bubble-me-fg, #fff);
@@ -1614,12 +1571,12 @@ audio.b-audio { display: none; }
 .dots i:nth-child(3) { animation-delay: .36s; }
 @keyframes dots { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
 
-/* ---------- composer (W9: input elevado radio 8px, sobre el lienzo) ---------- */
+/* ---------- composer (W9: input integrado, sobre el lienzo) ---------- */
 .composer {
   position: relative;            /* W13: ancla del selector de emoji */
   display: flex;
   align-items: flex-end;
-  padding: 10px 16px 16px;
+  padding: 8px 12px 12px;
   background: var(--chat-bg);
   flex: none;
 }
@@ -1643,8 +1600,8 @@ audio.b-audio { display: none; }
   background: var(--panel2);
   color: var(--t1);
   border-radius: 8px;
-  padding: 11px 16px;
-  min-height: 44px;
+  padding: 10px 14px;
+  min-height: 40px;
   max-height: 120px;
   line-height: 20px;
   overflow-y: auto;
@@ -1652,7 +1609,7 @@ audio.b-audio { display: none; }
 .composer-input::placeholder { color: var(--t2); opacity: .8; }
 
 .send-btn {
-  width: 42px; height: 42px;
+  width: 40px; height: 40px;
   border-radius: 50%;
   border: 0;
   background: var(--accent);
