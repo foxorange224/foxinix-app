@@ -3955,7 +3955,7 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   /* W51: controles con dedo, no con puntero fino */
   .v-btn { width: 36px; height: 36px; }
   .v-bar { padding: 4px 6px; }
-  .v-center { width: 62px; height: 62px; }
+  .v-center { width: 32px; height: 32px; }
   .au-btn { width: 36px; height: 36px; }
   .b-player .au-rate,
   .b-afile .au-rate { min-width: 40px; height: 32px; padding: 0 9px; }
@@ -5584,10 +5584,12 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   box-shadow: 0 4px 12px rgba(0,0,0,.4);
 }
 .v-center .ic {
-  width: 16px; height: 16px;   /* mismo tamaño que la X de descarga */
-  /* Centrar el triángulo de play: el path SVG del play está ligeramente
-     descentrado a la derecha, se compensa moviendo el icono a la izquierda */
-  transform: translateX(-2px);
+  width: 16px; height: 16px;
+  /* Centrar visualmente el triángulo de play: el path SVG del triángulo
+     apunta a la derecha, por lo que su centro visual está ligeramente a
+     la izquierda del centro geométrico del SVG. Se compensa moviendo el
+     icono un pixel a la izquierda. */
+  transform: translateX(-1px);
 }
 .v-center:hover {
   background: rgba(0, 0, 0, .85);
