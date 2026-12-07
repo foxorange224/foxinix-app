@@ -300,13 +300,13 @@ export const ChatShell = {
         const n = i + 1 < arr.length ? arr[i + 1] : null;
         const d = new Date(m.created_at * 1000);
         const dk = dayKey(d);
-        const mine = !!(m.sender && meId && m.sender.id === meId);
-        const sameSender = !!(p && p.sender && m.sender && p.sender.id === m.sender.id);
+        const mine = !!(m.sender && meId && String(m.sender.id) === String(meId));
+        const sameSender = !!(p && p.sender && m.sender && String(p.sender.id) === String(m.sender.id));
         const tight = !!(p && sameSender && dk === prevDay && m.kind !== 'system' &&
           p.kind !== 'system' && m.created_at - p.created_at < 600);
         /* W12: la hora se ve SOLO en el último mensaje del minuto (WhatsApp):
            mismo emisor, mismo minuto y siguiente no-sistema → sin hora. */
-        const sameRun = !!(n && n.sender && m.sender && n.sender.id === m.sender.id &&
+        const sameRun = !!(n && n.sender && m.sender && String(n.sender.id) === String(m.sender.id) &&
           n.kind !== 'system' && m.kind !== 'system');
         const showTime = !sameRun ||
           Math.floor(n.created_at / 60) !== Math.floor(m.created_at / 60);
