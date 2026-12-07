@@ -5569,7 +5569,7 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   position: absolute;
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
-  width: 72px; height: 72px;
+  width: 32px; height: 32px;   /* mismo tamaño que la X de descarga */
   border: 0;
   border-radius: 50%;
   background: rgba(0, 0, 0, .65);
@@ -5584,9 +5584,9 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   box-shadow: 0 4px 12px rgba(0,0,0,.4);
 }
 .v-center .ic {
-  width: 32px; height: 32px;
+  width: 16px; height: 16px;   /* mismo tamaño que la X de descarga */
   /* Desplazar ligeramente a la izquierda para compensar la forma del triángulo de play */
-  transform: translateX(2px);
+  transform: translateX(1px);
 }
 .v-center:hover {
   background: rgba(0, 0, 0, .85);
@@ -5595,6 +5595,10 @@ body { font-size: calc(0.9375rem * var(--fs)); }
 .v-center:active {
   transform: translate(-50%, -50%) scale(.95);
 }
+/* Ocultar play mientras se descarga (clase dl-on puesta por v-dl) */
+.b-video.dl-on .v-center { display: none !important; }
+/* Ocultar play mientras hay error */
+.b-video.v-err .v-center { display: none !important; }
 
 /* Barra de controles inferior - solo se muestra al interactuar */
 .v-bar {
@@ -5602,7 +5606,7 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   left: 0; right: 0; bottom: 0;
   display: flex;
   align-items: center;
-  padding: 8px 10px;
+  padding: 6px 10px;
   background: linear-gradient(transparent, rgba(0, 0, 0, .85));
   color: #fff;
   opacity: 0;
@@ -5631,13 +5635,13 @@ body { font-size: calc(0.9375rem * var(--fs)); }
 }
 .v-btn:hover { background: rgba(255,255,255,.35); }
 .v-btn:active { background: rgba(255,255,255,.25); }
-.v-btn .ic { width: 18px; height: 18px; }
+.v-btn .ic { width: 16px; height: 16px; }
 .v-fs { margin-right: 8px; }
 
 /* Tiempo actual / duración */
 .v-time {
   font-size: 0.75rem;
-  margin: 0 10px;
+  margin: 0 8px 0 0;
   flex: none;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -5663,11 +5667,17 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   transition: width .1s linear;
 }
 
-/* Popup de volumen (vertical, arriba del botón) */
+/* Botón de volumen: clic = mute/unmute, hover = muestra slider vertical */
+.v-vol-btn {
+  width: 32px; height: 32px;
+  margin-left: 10px;
+  flex: none;
+}
+
+/* Slider de volumen vertical: aparece al hacer hover en el botón de volumen */
 .v-vol {
   position: absolute;
-  right: 8px;
-  bottom: 46px;
+  top: -90px; right: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5719,10 +5729,6 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   border-radius: 50%;
   background: #fff;
   cursor: pointer;
-}
-.v-vol .v-btn {
-  margin-top: 6px;
-  width: 28px; height: 28px;
 }
 
 /* Meta (estado de descarga, etc.) */

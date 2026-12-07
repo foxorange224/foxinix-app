@@ -539,6 +539,7 @@ export const MessageRow = {
     const vCur = Vue.ref(0);
     const vDur = Vue.ref(0);
     const vMuted = Vue.ref(false);
+    const vReady = Vue.ref(false);   /* video cargado y listo para reproducir */
     const vHide = Vue.ref(false);
     let vHideT = 0;
     const vArmHide = function () {
@@ -623,6 +624,7 @@ export const MessageRow = {
     const vMeta = function (e) {
       const d = e.target.duration;
       vDur.value = (isFinite(d) && d > 0) ? d : 0;
+      vReady.value = true;   /* video listo para reproducir */
       /* W29a: sin pista de video (sonido solo) → el bloque cae al
          reproductor de audio (misma prueba que antes en vidMeta). */
       if (e.target && !e.target.videoHeight) vidOk.value = false;
@@ -1209,6 +1211,7 @@ export const MessageRow = {
       vPlayEv, vPauseEv, vEndEv, vClickCenter,
       /* W37d: volumen con popup, error de mime y descarga del video */
       vVol, vVolOpen, vSetVol, vToggleVol, vErr, vErrEv, vBox,
+      vReady,
       afEl, afPlaying, afRateV, afCurTxt, afDurTxt, afPct,
       afToggle, afSeek, afRate, afMeta, afTimeUpd, afPlayEv, afErrEv,
       afPauseEv, afEndEv,
@@ -1443,7 +1446,7 @@ export const MessageRow = {
             'v-dl="mediaUrl(row.ref.media.url)" @loadedmetadata="vMeta" ' +
             '@timeupdate="vTimeUpd" @play="vPlayEv" @pause="vPauseEv" ' +
             '@ended="vEndEv" @error="vErrEv"></video>' +
-          '<button class="v-center" type="button" ' +
+          '<button class="v-center" type="button" v-if="vReady" ' +
             ':title="vPlaying ? t(\'Pausar\') : t(\'Reproducir\')" @click.stop="toggleV">' +
             '<svg class="ic"><use :href="vPlaying ? \'#i-pause\' : \'#i-play\'"></use></svg>' +
           '</button>' +
@@ -1457,25 +1460,19 @@ export const MessageRow = {
             '<span class="v-time" v-if="!vVolOpen">{{ vCurTxt }} / {{ vDurTxt }}</span>' +
             '</transition>' +
             '<span class="v-seek" @click.stop="vSeekTo"><i :style="{ width: vPct }"></i></span>' +
-            /* W43: popup de volumen VERTICAL por ENCIMA del botón (en
-               videos angostos el slider horizontal no cabía en la
-               barra); mute abajo, slider girado arriba; fade al abrir */
-            '<transition name="fade">' +
-            '<span class="v-vol" v-if="vVolOpen" @click.stop>' +
+            /* Botón de volumen: clic = mute/unmute, hover = muestra slider vertical */
+            '<button class="v-btn v-vol-btn" type="button" ' +
+              ':title="vMuted ? t(\'Activar sonido\') : t(\'Silenciar\')" @click.stop="vToggleVol" ' +
+              '@mouseenter="vVolOpen = true" @mouseleave="vVolOpen = false">' +
+              '<svg class="ic ic-sm"><use :href="vMuted ? \'#i-mute\' : \'#i-vol\'"></use></svg>' +
+            '</button>' +
+            /* Slider de volumen vertical: aparece al hacer hover en el botón */
+            '<span class="v-vol" v-if="vVolOpen" @mouseenter="vVolOpen = true" @mouseleave="vVolOpen = false">' +
               '<span class="v-vol-vt">' +
                 '<input class="v-slider" type="range" min="0" max="1" step="0.05" ' +
                   ':value="vVol" aria-label="Volumen" @input="vSetVol">' +
               '</span>' +
-              '<button class="v-btn" type="button" ' +
-                ':title="vMuted ? t(\'Activar sonido\') : t(\'Silenciar\')" @click.stop="vMute">' +
-                '<svg class="ic ic-sm"><use :href="vMuted ? \'#i-mute\' : \'#i-vol\'"></use></svg>' +
-              '</button>' +
             '</span>' +
-            '</transition>' +
-            '<button class="v-btn" type="button" ' +
-              ':title="vVolOpen ? t(\'Cerrar volumen\') : t(\'Volumen\')" @click.stop="vToggleVol">' +
-              '<svg class="ic ic-sm"><use :href="vMuted ? \'#i-mute\' : \'#i-vol\'"></use></svg>' +
-            '</button>' +
           '</div>' +
           /* W36c: hora y palomitas DENTRO del video (abajo a la derecha) */
           '<div class="b-meta v-meta">' +
