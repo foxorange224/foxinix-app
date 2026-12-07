@@ -29,16 +29,24 @@ export const ForwardModal = {
       });
     });
 
+    let forwardLock = 0;   // token de operación en curso: evita doble envío
+
     const doForward = async function (targetId) {
       const f = store.fwdFor;
       if (!f || busy.value) return;
+      const myLock = ++forwardLock;
       busy.value = true;
       try {
         await forwardMessage(f.src, f.msg.id, targetId);
-        store.fwdFor = null;
-        q.value = '';
+        /* Solo completa la operación vigente (la última iniciada). */
+        if (myLock === forwardLock && store.fwdFor) {
+          store.fwdFor = null;
+          q.value = '';
+        }
       } catch (e) { /* toast ya mostrado en actions */ }
-      finally { busy.value = false; }
+      finally {
+        if (myLock === forwardLock) busy.value = false;
+      }
     };
 
     return { store, t, q, busy, chats, close, doForward, avatarOf, initialsOf, titleOf: chatTitle };

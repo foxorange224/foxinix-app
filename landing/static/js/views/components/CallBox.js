@@ -314,7 +314,7 @@ export const CallBox = {
         const vids = panelEl.value.querySelectorAll('video[data-peer]');
         for (let i = 0; i < vids.length; i++) {
           const el = vids[i];
-          const pid = Number(el.getAttribute('data-peer'));
+          const pid = el.getAttribute('data-peer');
           const pst = getPeerStream(pid);
           if (pst && el.srcObject !== pst) {
             el.srcObject = pst;
@@ -403,12 +403,12 @@ export const CallBox = {
       if (menu.value.who === 'peer') return peer();
       const who = String(menu.value.who || '');
       if (who.indexOf('p:') === 0) {
-        const id = Number(who.slice(2));
+        const id = who.slice(2);
         const list = store.call && store.call.peers ? store.call.peers : [];
         for (let i = 0; i < list.length; i++) {
-          if (Number(list[i].id) === id) return list[i];
+          if (String(list[i].id) === id) return list[i];
         }
-        if (store.call && store.call.peer && Number(store.call.peer.id) === id) {
+        if (store.call && store.call.peer && String(store.call.peer.id) === id) {
           return store.call.peer;
         }
       }

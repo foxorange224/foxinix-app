@@ -162,6 +162,7 @@ export const SettingsModal = {
       if (micTesting.value) { stopMicTest(); return; }
       if (!(await ensurePermission('mic'))) {
         toast(t('Permiso de micrófono necesario para probar el micrófono'), 'err');
+        stopMicTest();   // limpiar recursos de una prueba previa no cerrada
         return;
       }
       try {
@@ -179,6 +180,7 @@ export const SettingsModal = {
         toast(MediaAdapter.isSecure() === false
           ? 'El micrófono necesita HTTPS (o abrir Foxinix en localhost)'
           : 'No se pudo acceder al micrófono', 'err');
+        stopMicTest();   // limpiar recursos de una prueba previa no cerrada
         return;
       }
       loadMics();                     /* con permiso aparecen las etiquetas */
@@ -200,7 +202,10 @@ export const SettingsModal = {
           }
           micLevel.value = Math.min(100, Math.round(peak * 160));
         }, 120);
-      } catch (e) { micLevel.value = 0; }
+      } catch (e) {
+        micLevel.value = 0;
+        stopMicTest();   // limpiar si falló la creación del contexto/analizador
+      }
     };
     Vue.onUnmounted(stopMicTest);
     const pickFont = function (v) { setFont(v); };

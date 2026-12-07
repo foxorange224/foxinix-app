@@ -334,9 +334,6 @@ export const MessageRow = {
         try { ctx.close(); } catch (e) {}
       };
       const got = function (ab) {
-        /* decodeAudioData entrega un AudioBuffer (no un número): la duración
-           está en ab.duration. (Antes se hacía isFinite(sobre el buffer) y
-           nunca guardaba; solo se enmascaraba porque el seek resolvía antes.) */
         const dd = ab && ab.duration;
         if (dd && isFinite(dd) && dd > 0) aDur.value = dd;
         finish();
@@ -347,7 +344,9 @@ export const MessageRow = {
            no está disponible, esa promesa se rechaza y sin catch quedaba
            "Uncaught (in promise) EncodingError" en Mypal. */
         const p = ctx.decodeAudioData(buf, got, failed);
-        if (p && typeof p.catch === 'function') p.catch(failed);
+        if (p && typeof p.then === 'function') {
+          p.then(got).catch(failed).finally(finish);
+        }
       } catch (e) { finish(); }
     };
     const resolveDur = function (el) {

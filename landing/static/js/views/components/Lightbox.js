@@ -107,10 +107,12 @@ export const Lightbox = {
         lbDragging.value = false;
         DomAdapter.removeEventListener('mousemove', move);
         DomAdapter.removeEventListener('mouseup', up);
+        DomAdapter.removeWindowEventListener('mouseup', up);
         lbMoveOff = null;
       };
       DomAdapter.addEventListener('mousemove', move);
       DomAdapter.addEventListener('mouseup', up);
+      DomAdapter.addWindowEventListener('mouseup', up);
       lbMoveOff = up;
     };
 

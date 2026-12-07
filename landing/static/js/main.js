@@ -156,13 +156,33 @@ const Root = {
         const startApkDownload = async () => {
       const v = store.versionInfo;
       if (!v) return;
+      /* Evitar descargas concurrentes: si ya hay una en curso, salir. */
+      if (store.versionDownloading) return;
       const apkUrl = await pickApkUrl(v);
       if (!apkUrl) return;
       store.versionDownloading = true;
       store.versionProgress = 0;
       store.versionError = false;
-      DomAdapter.setGlobal('__foxinixApkProgress', (p) => { store.versionProgress = p; if (p >= 100) { store.versionDownloading = false; store.versionUpdate = false; StorageAdapter.setItem('fm.apkVersion', v.apk_version); } });
-      DomAdapter.setGlobal('__foxinixApkDone', (ok) => { store.versionDownloading = false; if (!ok) { store.versionError = true; } else { store.versionUpdate = false; StorageAdapter.setItem('fm.apkVersion', v.apk_version); } });
+      /* W94: establecer handlers globales para el puente nativo.
+         Se limpian al finalizar (en los handlers mismos) para evitar
+         huérfanos si se inicia otra descarga. */
+      DomAdapter.setGlobal('__foxinixApkProgress', (p) => {
+        store.versionProgress = p;
+        if (p >= 100) {
+          store.versionDownloading = false;
+          store.versionUpdate = false;
+          StorageAdapter.setItem('fm.apkVersion', v.apk_version);
+          DomAdapter.setGlobal('__foxinixApkProgress', null);
+          DomAdapter.setGlobal('__foxinixApkDone', null);
+        }
+      });
+      DomAdapter.setGlobal('__foxinixApkDone', (ok) => {
+        store.versionDownloading = false;
+        if (!ok) { store.versionError = true; }
+        else { store.versionUpdate = false; StorageAdapter.setItem('fm.apkVersion', v.apk_version); }
+        DomAdapter.setGlobal('__foxinixApkProgress', null);
+        DomAdapter.setGlobal('__foxinixApkDone', null);
+      });
       const nativeBridge = DomAdapter.getNativeBridge();
       if (nativeBridge && nativeBridge.downloadApk) {
         nativeBridge.downloadApk(apkUrl);
@@ -209,6 +229,8 @@ const Root = {
            navegación no exige CORS y el navegador descarga el archivo
            (Content-Disposition: attachment). */
         store.versionDownloading = false;
+        DomAdapter.setGlobal('__foxinixApkProgress', null);
+        DomAdapter.setGlobal('__foxinixApkDone', null);
         store.toasts.push({
           id: Date.now(), kind: 'info',
           msg: 'Se abrirá la descarga del APK en el navegador',

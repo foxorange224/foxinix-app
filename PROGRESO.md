@@ -1,7 +1,7 @@
 # PROGRESO — Foxinix app nativa (NativeScript 9 + Vue) + web
 
 Última actualización: 2026-12-06
-Rama: `main` (W122: audio Ogg → WAV → MP3; W123: link-preview 422 con CORS)
+Rama: `main` (W127/W128: media deletion and cleanup; W123: link-preview 422 con CORS)
 
 ## Estado de los hits (W-números)
 
@@ -18,7 +18,71 @@ Rama: `main` (W122: audio Ogg → WAV → MP3; W123: link-preview 422 con CORS)
 | W120 | El arranque se revela en cuanto están los chats y la conversación pedida; gente, bloqueos y fotos de la lista pasan a segundo plano. Ya no se espera hasta 3 s por `warmPreviews()` ni aparece “Cargando vista previas…” | `ac4fa5e` | verificación real en Firefox headless | desplegado; fases observadas `session → chats → ready` y overlay fuera en menos de 1 s; con deep link a grupo, `activeChat` abierto y `activeLoaded=true` antes de revelar; `people` cargó después en segundo plano |
 | W121 | El centro sin chat ya no muestra siempre Personas: con amigos o solicitudes, Personas sigue siendo el inicio; sin ningún contacto aparece el onboarding “Elegí un chat para empezar” con botón **Nuevo chat**. Mientras `/people` carga no se muestra el onboarding a ciegas. El panel de info arranca cerrado (antes se autoabría en pantallas >1100px) | `5486b4d` | `tests/w27_ui_test.py` (40 PASS / 0 FAIL) | desplegado (frontend servido directo); verificado en Firefox headless en la app pública: cuenta nueva sin contactos → `.empty-pane`; `nsprobe` (1 amigo, 26 chats) → `.people-pane`; el botón de info abre el panel |
 | W122 | Notas de voz mudas en Mypal: un flag persistente de “Ogg roto” hacía pedir WAV directamente y ese navegador puede no traer decodificador WAV. Ahora Ogg se prueba siempre, sin banderas persistentes; el error de cada elemento encadena Ogg → WAV → MP3 (probando MP3 aunque `canPlayType` diga que no) y, si todo falla, muestra un aviso claro sin repetir formatos | `c9b9398` | `tests/w122_audio_test.py` (6 PASS / 0 FAIL); `tests/w53_test.py` actualizado (6 PASS / 0 FAIL) | frontend servido directo; verificado en la app pública con la nota de voz 697 de `nsprobe` y `media.wave.enabled=false`: reproduce `audio/ogg`, 1,2 s, sin error |
+| W127 | Al borrar un mensaje con adjunto, se usa `media_mod.drop_media_if_unused()` dentro de `db.tx()` con regla única `media_in_use()` que incluye mensajes reenviados, avatar, banner, GIF favorito y biblioteca personal (user_assets). El sticker se conserva si otro usuario lo guardó | `676ae7b` | `tests/w127_asset_delete_test.py` 9/9 PASS | verificado localmente; pendiente de deploy |
+| W128 | `cleanup.prune_orphan_media()` incluye `user_assets` en la consulta de verificación de uso. La limpieza de huérfanos ya no borra archivos de la biblioteca personal de GIF/sticker | `676ae7b` | `tests/w128_cleanup_assets_test.py` 5/5 PASS | pendiente de deploy |
+
 | W123 | El fallo de `link-preview` se reportaba como CORS: el backend devolvía 502 por una web remota caída y Cloudflare reemplazaba la respuesta con su 502 sin ACAO. Los fallos esperados (remoto 4xx/5xx, timeout, error de red) ahora devuelven 422 JSON y conservan CORS; el 200 no cambia | `3af201e` | `tests/w35_test.py` (fallo remoto → 422) | backend desplegado; verificado en público: `https://chat.deepseek.com/` y `http://httpbin.org/delay/10` → 422 con `access-control-allow-origin: https://foxinix.qzz.io`; `https://example.com/` → 200 |
+
+## Hallazgos frontend (W129+)
+
+Bugs críticos identificados durante la auditoría del frontend web (landing/static/js):
+
+1. **W129.1 - CallBox.js / call.js - Pérdida de precisión en IDs de 16+ dígitos** ✅ CORREGIDO
+   - Se cambiaron todas las conversiones `Number()` de IDs a `String()` en:
+     - `CallBox.js:317` (data-peer), `CallBox.js:406-411` (menuPeer búsqueda por ID)
+     - `call.js:61` (getPeerStream), `call.js:340` (cid), `call.js:352` (host)
+     - `call.js:367` (ensureGroupPeer comparación), `call.js:374` (peer.id almacenado)
+     - `call.js:392-433` (Mapas groupStreams/groupPCs/groupIceWait con claves string)
+     - `call.js:421,502` (WebSocket to: como string), `call.js:511,535,545` (pid string)
+     - `call.js:693,712` (comparación de fromId con String)
+   - IDs de 16+ dígitos ya no pierden precisión al compararse o usarse como clave de Map.
+
+2. **W129.2 - Lightbox.js - Fuga de listeners de mouse en drag mode** ✅ CORREGIDO
+   - Se agregó `DomAdapter.addWindowEventListener('mouseup', up)` como respaldo al listener de `document`.
+   - La función `up` ahora limpia ambos listeners (document y window).
+   - Esto evita que los listeners `mousemove`/`mouseup` queden colgados si el usuario suelta el mouse fuera de la ventana del navegador.
+
+3. **W129.3 - ForwardModal.js - Doble envío por race condition** ✅ CORREGIDO
+   - Se agregó un patrón de lock con `forwardLock` (token de operación en curso).
+   - `doForward` ahora captura un token `myLock` al inicio y solo completa si sigue siendo la operación vigente (`myLock === forwardLock`).
+   - Esto evita que dos clics rápidos en diferentes chats destino causen un doble reenvío.
+
+4. **W129.4 - Main.js - Fuga de handlers de actualización APK** ✅ CORREGIDO
+   - Se agregó verificación `if (store.versionDownloading) return;` al inicio de `startApkDownload` para evitar descargas concurrentes.
+   - Los handlers `__foxinixApkProgress` y `__foxinixApkDone` se limpian (se ponen a `null`) al finalizar la descarga, tanto en el camino de éxito (p >= 100) como en el de error/finally.
+   - También se limpian en el bloque `catch` por si falla el fetch.
+
+5. **W129.5 - SettingsModal.js - Timer de micrófono sin cleanup** ✅ CORREGIDO
+   - Se agregó `stopMicTest()` en todos los caminos de retorno temprano de `testMic`:
+     - Cuando `ensurePermission('mic')` falla (línea ~166).
+     - Cuando `testStream` es null tras el fallback (línea ~182).
+     - Cuando hay error creando el AudioContext/analizador (bloque catch, línea ~203).
+   - Esto asegura que `testStream`, `testTimer` y `testCtx` siempre se limpien.
+
+6. **W129.6 - auth.js - Fuga de ObjectURL en avatar editor** ✅ CORREGIDO
+   - En `pick()` (imagen normal, no GIF): se agregó `FileAdapter.revokeObjectURL(preview.value)` antes de crear un nuevo ObjectURL, para evitar fugas cuando el usuario cambia de foto múltiples veces.
+   - `preview.value` ahora se actualiza junto con `edSrc.value` en el camino de imagen normal.
+
+7. **W129.7 - avatar-editor.js - Fuga de pointer listeners** ✅ CORREGIDO
+   - En `up()`: se agregó `releasePointerCapture(e.pointerId)` para liberar el pointer capture establecido en `down()`.
+   - Se agregó `Vue.onUnmounted` que libera todos los pointer captures pendientes y limpia `pointers`, `dragging` y `gesture` al desmontar el componente.
+   - Se agregó `import Vue from '../vue.js'` para usar `Vue.onUnmounted`.
+
+8. **W129.8 - MessageRow.js - Memory leak en AudioContext** ✅ CORREGIDO
+   - En `decodeDurBuf`: se cambió `p.catch(failed)` por `p.then(got).catch(failed).finally(finish)` para garantizar que `ctx.close()` se llame SIEMPRE, incluso si la promesa de `decodeAudioData` se rechaza sin llamar a los callbacks (caso de Firefox 78).
+   - Esto evita que los AudioContexts queden abiertos indefinidamente.
+
+9. **W129.9 - EmojiPicker.js - Fuga de ResizeObserver** ✅ CORREGIDO
+   - Se agregó bandera `mounted` que se pone en `false` en `onUnmounted`.
+   - El callback del `ResizeObserver` y el timer `roTimer` verifican `mounted` antes de ejecutar, evitando callbacks huérfanos tras el desmontaje.
+
+10. **W129.10 - UsernameModal.js - Cálculo de tiempo restante**
+    - Posible valores negativos debido a diferencias de reloj.
+
+11. **W129.11 - PeoplePanel.js - Comparación de IDs en búsqueda**
+    - Uso de `Number()` para comparar IDs puede causar errores.
+
+Pendientes: W129.10 a W129.11 (decidir si se corrigen ahora o se dejan para el rediseño).
 
 Web (landing):
 - Mejoras al sitio público: og.png versión `?v=20261119`, sección "Novedades de Foxinix", copyright automático ya en app.js | `97bf422 feat(web): mejoras al sitio público (landing)`

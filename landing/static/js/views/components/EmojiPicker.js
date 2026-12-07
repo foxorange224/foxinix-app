@@ -104,15 +104,19 @@ export const EmojiPicker = {
        de entrada (140 ms) para no medir a mitad del transform. */
     let roTimer = 0;
     let disconnectRo = function () {};
+    let mounted = false;
     if (!noClamp()) {
       Vue.onMounted(function () {
+        mounted = true;
         disconnectRo = DomAdapter.observeResize(rootEl.value, function () {
+          if (!mounted) return;
           clearTimeout(roTimer);
-          roTimer = setTimeout(function () { if (!noClamp()) doClamp(false); }, 180);
+          roTimer = setTimeout(function () { if (mounted && !noClamp()) doClamp(false); }, 180);
         });
       });
     }
     Vue.onUnmounted(function () {
+      mounted = false;
       DomAdapter.removeWindowEventListener('resize', onPanelResize);
       clearTimeout(roTimer);
       disconnectRo();

@@ -255,9 +255,11 @@ export const ProfileView = {
         return;
       }
       rawFile.value = f;
+      if (preview.value) FileAdapter.revokeObjectURL(preview.value);
       if (edSrc.value) FileAdapter.revokeObjectURL(edSrc.value);
       edInitial.value = null;          // foto nueva: encuadre fresco
       edSrc.value = FileAdapter.createObjectURL(f);
+      preview.value = FileAdapter.createObjectURL(f);
     }
     function startEdit() {
       if (edSrc.value) FileAdapter.revokeObjectURL(edSrc.value);
