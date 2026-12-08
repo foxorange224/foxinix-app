@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""W130: verificación real del reproductor de video (play centrado,
-volumen horizontal funcional, mute real, hora visible)."""
+"""W131: verificación real del reproductor de video (play centrado,
+volumen VERTICAL arriba del altavoz, botones a la derecha, mute real,
+hora visible)."""
 import argparse
 import json
 import subprocess
@@ -83,13 +84,27 @@ JS = r"""(async () => {
     out.playPath = path ? path.getAttribute('d') : '';
   }
   const bar = vd.querySelector('.v-bar');
+  const vdRect = vd.getBoundingClientRect();
   out.bar = !!bar;
   out.time = !!vd.querySelector('.v-time');
   out.timeText = (vd.querySelector('.v-time') || {}).textContent || '';
 
   const wrap = vd.querySelector('.v-vol-wrap');
   const volBtn = vd.querySelector('.v-vol-btn');
+  const fsBtn = vd.querySelector('.v-fs');
   out.volBtn = !!volBtn;
+  out.fsBtn = !!fsBtn;
+  if (bar && volBtn && fsBtn) {
+    const barR0 = bar.getBoundingClientRect();
+    const volR0 = volBtn.getBoundingClientRect();
+    const fsR0 = fsBtn.getBoundingClientRect();
+    const seekR = vd.querySelector('.v-seek').getBoundingClientRect();
+    out.firstButtonIsVol = bar.querySelector('button') === volBtn;
+    out.fsAfterVol = fsR0.left >= volR0.right - 1;
+    out.fsIsLast = bar.lastElementChild === fsBtn;
+    out.fsNearRight = fsR0.right >= barR0.right - 20;
+    out.volAfterSeek = volR0.left >= seekR.right - 1;
+  }
   if (wrap && volBtn && bar) {
     wrap.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false}));
     await sleep(250);
@@ -99,18 +114,23 @@ JS = r"""(async () => {
       const cs = getComputedStyle(vp);
       const vr = vp.getBoundingClientRect();
       const br2 = volBtn.getBoundingClientRect();
-      const barR = bar.getBoundingClientRect();
       out.volOpacity = cs.opacity;
       out.volDisplay = cs.display;
       out.volPointer = cs.pointerEvents;
       out.volRect = {x: vr.x, y: vr.y, w: vr.width, h: vr.height};
       out.volBtnRect = {x: br2.x, y: br2.y, w: br2.width, h: br2.height};
-      out.volBarRect = {x: barR.x, y: barR.y, w: barR.width, h: barR.height};
-      out.volLeftOfBtn = vr.right <= br2.left + 1.5;
-      out.volInsideBar = vr.top >= barR.top - 1 && vr.bottom <= barR.bottom + 1;
+      out.volAboveBtn = vr.bottom <= br2.top + 2.5;
+      out.volNoGap = vr.bottom >= br2.top - 1;
+      out.volCenteredX = Math.abs((vr.x + vr.width / 2) -
+                                  (br2.x + br2.width / 2)) <= 1.5;
+      out.volInsideVideo = vr.top >= vdRect.top - 1 &&
+                           vr.bottom <= vdRect.bottom + 1;
       const sl = vp.querySelector('.v-slider');
       out.slider = !!sl;
       if (sl) {
+        const sr = sl.getBoundingClientRect();
+        out.sliderRect = {x: sr.x, y: sr.y, w: sr.width, h: sr.height};
+        out.sliderVertical = sr.height >= 40 && sr.width <= 24;
         sl.value = '0.4';
         sl.dispatchEvent(new Event('input', {bubbles: true}));
         await sleep(300);
@@ -146,13 +166,13 @@ def main():
     ap.add_argument("--base", default=BASE)
     BASE = ap.parse_args().base
     tag = uuid.uuid4().hex[:6]
-    A = ct.register(BASE, f"w130a{tag}@t.fi", f"w130a{tag}")
-    B = ct.register(BASE, f"w130b{tag}@t.fi", f"w130b{tag}")
+    A = ct.register(BASE, f"w131a{tag}@t.fi", f"w131a{tag}")
+    B = ct.register(BASE, f"w131b{tag}@t.fi", f"w131b{tag}")
     st, r = ct.dm_between(BASE, A["access"], B["access"],
                           A["user"]["username"], B["user"]["username"])
     assert st in (200, 201), (st, r)
     dm = r["chat"]["id"]
-    video = make_video(SHOTS / f"w130-{tag}.mp4")
+    video = make_video(SHOTS / f"w131-{tag}.mp4")
     up = ct.upload(BASE, B["access"], video)
     msg = ct.send(BASE, B["access"], dm,
                   {"kind": "file", "body": "", "media_id": up["id"],
@@ -162,7 +182,7 @@ def main():
 
     # inyectar sesión de A
     ok, res, ev, log = ct.run_shot(BASE + "/app",
-                                   SHOTS / "w130-0-sesion.png",
+                                   SHOTS / "w131-0-sesion.png",
                                    js=sess_js(A), wait=800)
     print("· sesión:", res or "(sin jsres)", "ok=", ok)
     if not ok:
@@ -170,7 +190,7 @@ def main():
 
     js = JS.replace("«BU»", B["user"]["username"]).replace("«MID»", str(msg["id"]))
     ok, res, ev, log = ct.run_shot(BASE + "/app",
-                                   SHOTS / "w130-1-player.png",
+                                   SHOTS / "w131-1-player.png",
                                    js=js, wait=800, timeout=180)
     print("· player ok=", ok)
     print("JSRES:", res)
@@ -194,8 +214,15 @@ def main():
         "hover abre el slider": out.get("volOpen") is True,
         "slider visible (opacity 1)": out.get("volOpacity") == "1",
         "slider clicable": out.get("volPointer") != "none",
-        "slider a la izquierda del altavoz": out.get("volLeftOfBtn") is True,
-        "slider dentro de la barra": out.get("volInsideBar") is True,
+        "slider VERTICAL (alto>=40, ancho<=24)": out.get("sliderVertical") is True,
+        "slider ARRIBA del altavoz": out.get("volAboveBtn") is True,
+        "slider toca el altavoz (sin hueco de hover)": out.get("volNoGap") is True,
+        "slider centrado sobre el altavoz": out.get("volCenteredX") is True,
+        "slider dentro del video (sin recorte)": out.get("volInsideVideo") is True,
+        "primer botón de la barra = volumen (nada a la izquierda)": out.get("firstButtonIsVol") is True,
+        "pantalla completa a la derecha del volumen": out.get("fsAfterVol") is True,
+        "pantalla completa es el último botón": out.get("fsIsLast") is True,
+        "botones pegados al borde derecho": out.get("fsNearRight") is True,
         "slider mueve volume (~0.4)": abs((out.get("volumeAfterSlider") or 0) - 0.4) < 0.03,
         "clic silencia": out.get("mutedAfterClick") is True,
         "icono cambia a mute": out.get("iconAfterMute") == "#i-mute",
@@ -207,7 +234,7 @@ def main():
     for name, good in checks.items():
         print(("  ✓ " if good else "  ✗ ") + name)
     print(f"\n{sum(checks.values())} PASS / {len(checks) - sum(checks.values())} FAIL")
-    print("captura:", SHOTS / "w130-1-player.png")
+    print("captura:", SHOTS / "w131-1-player.png")
 
 
 if __name__ == "__main__":

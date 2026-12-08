@@ -26,8 +26,8 @@ vía scripts/shot.py) con la sesión de A.
  14. buscador como MODAL con autofocus.
  15. menús contextuales con iconos (lista y mensaje).
  16. players: velocidad de la nota de voz (1×→1,5×), descarga del
-     audio adjunto, volumen del video (slider horizontal al pasar el
-     ratón, clic = mute, la hora sigue visible) y botón de descarga.
+     audio adjunto, volumen del video (slider vertical arriba del
+     altavoz, clic = mute, la hora sigue visible) y botón de descarga.
  17. video con MIME roto → bloque de error con i-alert.
  18. mención "@everyone" mostrada localizada ("@todos" en es,
      "@everyone" en en).
@@ -414,13 +414,27 @@ VOLBLOCK = """  const vwrap = document.querySelector('.msg[data-mid="«REAL»"] 
     out.vDlOld = !!vwrap.querySelector('.v-bar .v-btn[title="Descargar"]');
     const volWrap = vwrap.querySelector('.v-vol-wrap');
     const volBtn = vwrap.querySelector('.v-bar .v-vol-btn');
+    const fsBtn = vwrap.querySelector('.v-bar .v-fs');
     out.volBtn = !!volBtn;
     if (volBtn && volWrap) {
       volWrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       await sleep(450);
-      out.volOpen = !!vwrap.querySelector('.v-vol');
+      const vp = vwrap.querySelector('.v-vol');
+      out.volOpen = !!vp;
       out.slider = !!vwrap.querySelector('.v-vol .v-slider');
       out.timeGone = !vwrap.querySelector('.v-time');
+      if (vp) {
+        const vpR = vp.getBoundingClientRect();
+        const btnR = volBtn.getBoundingClientRect();
+        const sl0 = vp.querySelector('.v-slider');
+        const slr = sl0 ? sl0.getBoundingClientRect() : null;
+        out.volVertical = !!(slr && slr.height >= 40 && slr.width <= 24);
+        out.volAbove = vpR.bottom <= btnR.top + 2.5;
+        out.volCentered = Math.abs((vpR.x + vpR.width / 2) -
+                                   (btnR.x + btnR.width / 2)) <= 1.5;
+        const fsR = fsBtn ? fsBtn.getBoundingClientRect() : null;
+        out.fsRight = !!(fsR && fsR.left >= btnR.right - 1);
+      }
       const sl = vwrap.querySelector('.v-slider');
       const v = vwrap.querySelector('.b-vid');
       if (sl && v) {
@@ -905,6 +919,11 @@ def main():
         step("el slider de volumen abre al pasar el ratón",
              ok and r.get("volBtn") is True and r.get("volOpen") is True
              and r.get("slider") is True, f"res={res!r}")
+        step("el slider es vertical y sale arriba del altavoz",
+             ok and r.get("volVertical") is True and r.get("volAbove") is True
+             and r.get("volCentered") is True, f"res={res!r}")
+        step("los botones de la barra quedan a la derecha",
+             ok and r.get("fsRight") is True, f"res={res!r}")
         step("la hora sigue visible con el volumen abierto",
              ok and r.get("timeGone") is False, f"res={res!r}")
         vol_val = r.get("volume")

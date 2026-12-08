@@ -27,10 +27,11 @@ B. Maneja Firefox headless (BiDi via scripts/shot.py):
  11. reproductores propios: audio adjunto con player (.au-btn + <audio>
      oculto) y video con controles dentro (.v-center/.v-bar/.v-fs/.v-meta)
      que se ocultan a los 1 s reproduciendo (.vhide)
- 11b. W130: volumen con slider horizontal dentro de la barra y clic =
-     mute/unmute; el botón de pantalla completa ENTRA y SALE (icono
-     i-collapse) y el video llena la pantalla; al ocultarse los controles
-     no reaparece la ✕ de descarga (Vue no borra dl-done)
+ 11b. W131: volumen con slider vertical arriba del altavoz y clic =
+     mute/unmute; los botones de la barra (volumen y pantalla completa)
+     quedan a la derecha. El botón de pantalla completa ENTRA y SALE
+     (icono i-collapse) y el video llena la pantalla; al ocultarse los
+     controles no reaparece la ✕ de descarga (Vue no borra dl-done)
  12. favoritos en la UI: ★ del mensaje → pestaña GIFs con sección
      "Favoritos"; ★ de una miniatura de la biblioteca
 
@@ -415,9 +416,10 @@ JS_VOLFS = """(async () => {
   }
   vd.style.pointerEvents = 'auto';
 
-  /* --- W130: volumen horizontal dentro de la barra, clic = mute --- */
+  /* --- W131: volumen VERTICAL arriba del altavoz, clic = mute --- */
   const volWrap = vd.querySelector('.v-vol-wrap');
   const volBtn = vd.querySelector('.v-bar .v-vol-btn');
+  const fsBtn = vd.querySelector('.v-bar .v-fs');
   if (!volBtn || !volWrap) return 'FAIL: sin botón de volumen';
   volWrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
   await sleep(350);
@@ -426,14 +428,20 @@ JS_VOLFS = """(async () => {
   const vcs = getComputedStyle(vp);
   const sl = vp.querySelector('.v-slider');
   const slr = sl ? sl.getBoundingClientRect() : null;
-  const barR = vd.querySelector('.v-bar').getBoundingClientRect();
   const vpR = vp.getBoundingClientRect();
   const btnR = volBtn.getBoundingClientRect();
+  const fsR = fsBtn ? fsBtn.getBoundingClientRect() : null;
+  const barEl = vd.querySelector('.v-bar');
   const vol = {
     visible: vcs.opacity === '1' && vcs.display !== 'none',
-    horizontal: !!(slr && slr.width >= 50 && slr.height <= 20),
-    leftOfBtn: vpR.right <= btnR.left + 1.5,
-    insideBar: vpR.top >= barR.top - 1 && vpR.bottom <= barR.bottom + 1,
+    vertical: !!(slr && slr.height >= 40 && slr.width <= 24),
+    aboveBtn: vpR.bottom <= btnR.top + 2.5,
+    noGap: vpR.bottom >= btnR.top - 1,
+    centered: Math.abs((vpR.x + vpR.width / 2) -
+                       (btnR.x + btnR.width / 2)) <= 1.5,
+    insideVideo: vpR.top >= vd.getBoundingClientRect().top - 1,
+    fsRight: !!(fsR && fsR.left >= btnR.right - 1),
+    fsLast: !!(fsBtn && barEl && barEl.lastElementChild === fsBtn),
   };
   if (sl) {
     sl.value = '0.4';
@@ -917,8 +925,8 @@ def main():
              ok and v.get("hide") is True and v.get("peek") is False,
              f"res={res!r}")
 
-        # ============ 11b. W130: volumen horizontal + fullscreen ======
-        print("→ paso11b volumen horizontal + pantalla completa (W130)")
+        # ============ 11b. W131: volumen vertical + fullscreen ======
+        print("→ paso11b volumen vertical + pantalla completa (W131)")
         ok, res, log = shot(a.base + "/app", SHOTS / "w36-9b-fs.png",
                             js=js_t(JS_VOLFS, BU=BU), timeout=200)
         r = {}
@@ -927,12 +935,16 @@ def main():
         except Exception:
             pass
         vol = r.get("vol") or {}
-        step("volumen: slider horizontal dentro de la barra, mute real",
-             ok and vol.get("visible") and vol.get("horizontal")
-             and vol.get("leftOfBtn") and vol.get("insideBar")
+        step("volumen: slider vertical arriba del altavoz, mute real",
+             ok and vol.get("visible") and vol.get("vertical")
+             and vol.get("aboveBtn") and vol.get("noGap")
+             and vol.get("centered") and vol.get("insideVideo")
              and abs((vol.get("volume") or 0) - 0.4) < 0.03
              and vol.get("muted") is True and vol.get("unmuted") is True
              and vol.get("closed") is True, f"res={res!r}")
+        step("botones de la barra a la derecha (fullscreen tras volumen)",
+             ok and vol.get("fsRight") is True and vol.get("fsLast") is True,
+             f"res={res!r}")
         step("fullscreen: el botón ENTRA y SALE (alterna, i-collapse)",
              ok and r.get("hrefIn") == "#i-expand"
              and r.get("entered") is True and r.get("exited") is True

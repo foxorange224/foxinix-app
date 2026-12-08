@@ -668,9 +668,9 @@ export const MessageRow = {
       vCur.value = 0;
       try { vEl.value.currentTime = 0; } catch (e) {}
     };
-    /* W130: control de VOLUMEN. El slider horizontal vive dentro de la
-       barra (a la izquierda del altavoz): así no lo recorta el marco del
-       video ni hay hueco entre botón y slider. La hora ya no desaparece. */
+    /* W131: control de VOLUMEN. El slider vertical se abre ARRIBA del
+       altavoz; el hueco de 8px es un puente transparente, así el hover
+       no se pierde al subir. La hora sigue visible. */
     const vVolOpen = Vue.ref(false);
     const vVolSync = function () {
       const el = vEl.value;
@@ -1473,15 +1473,13 @@ export const MessageRow = {
             '</svg>' +
           '</button>' +
           '<div class="v-bar" @click.stop>' +
-            '<button class="v-btn v-fs" type="button" ' +
-              ':title="vFs ? t(\'Salir de pantalla completa\') : t(\'Pantalla completa\')" ' +
-              '@click.stop="vFull"><svg class="ic ic-sm">' +
-              '<use :href="vFs ? \'#i-collapse\' : \'#i-expand\'"></use></svg></button>' +
-            /* W130: la hora se queda visible; el slider de volumen sale a
-               la izquierda del altavoz, dentro de la propia barra. */
+            /* W131: hora y seek a la izquierda; los botones (volumen y
+               pantalla completa) agrupados a la derecha. */
             '<span class="v-time">{{ vCurTxt }} / {{ vDurTxt }}</span>' +
             '<span class="v-seek" @click.stop="vSeekTo"><i :style="{ width: vPct }"></i></span>' +
             '<span class="v-vol-wrap" @mouseenter="vVolOpen = true" @mouseleave="vVolOpen = false">' +
+              /* W131: slider VERTICAL arriba del altavoz; el puente
+                 transparente evita que el hover se pierda al subir. */
               '<span class="v-vol" v-if="vVolOpen">' +
                 '<input class="v-slider" type="range" min="0" max="1" step="0.05" ' +
                   ':value="vVol" aria-label="Volumen" @input="vSetVol">' +
@@ -1491,6 +1489,10 @@ export const MessageRow = {
                 '<svg class="ic ic-sm"><use :href="vMuted ? \'#i-mute\' : \'#i-vol\'"></use></svg>' +
               '</button>' +
             '</span>' +
+            '<button class="v-btn v-fs" type="button" ' +
+              ':title="vFs ? t(\'Salir de pantalla completa\') : t(\'Pantalla completa\')" ' +
+              '@click.stop="vFull"><svg class="ic ic-sm">' +
+              '<use :href="vFs ? \'#i-collapse\' : \'#i-expand\'"></use></svg></button>' +
           '</div>' +
           /* W36c: hora y palomitas DENTRO del video (abajo a la derecha) */
           '<div class="b-meta v-meta">' +

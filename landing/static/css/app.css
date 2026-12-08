@@ -5551,7 +5551,9 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   cursor: pointer;
   margin: 2px 0;
   border-radius: 10px;
-  overflow: hidden;
+  /* W131: sin recorte para que el slider vertical pueda salir por arriba
+     del marco; el video y la barra redondean sus propias esquinas. */
+  overflow: visible;
   background: #000;
 }
 .b-vid {
@@ -5609,6 +5611,8 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   align-items: center;
   padding: 6px 10px;
   background: linear-gradient(transparent, rgba(0, 0, 0, .85));
+  /* W131: el degradado sigue las esquinas redondeadas del video. */
+  border-radius: 0 0 10px 10px;
   color: #fff;
   opacity: 0;
   transition: opacity .25s ease;
@@ -5637,7 +5641,8 @@ body { font-size: calc(0.9375rem * var(--fs)); }
 .v-btn:hover { background: rgba(255,255,255,.35); }
 .v-btn:active { background: rgba(255,255,255,.25); }
 .v-btn .ic { width: 16px; height: 16px; }
-.v-fs { margin-right: 8px; }
+/* W131: los botones van a la derecha de la barra, después del seek. */
+.v-fs { margin-left: 8px; margin-right: 0; }
 
 /* Tiempo actual / duración */
 .v-time {
@@ -5668,10 +5673,10 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   transition: width .1s linear;
 }
 
-/* W130: contenedor del altavoz y su slider. El slider se abre a la
-   IZQUIERDA del botón, dentro de la barra: nada de popup vertical que el
-   overflow:hidden del marco recortaba. Al tocar el borde del botón no
-   hay hueco, así que el hover no se pierde al ir al slider. */
+/* W131: contenedor del altavoz y su slider vertical. El popup se abre
+   ARRIBA del botón: la píldora visible queda 8px por encima y el hueco
+   es un puente transparente del propio contenedor, así el hover no se
+   pierde al subir el ratón. El marco ya no recorta. */
 .v-vol-wrap {
   position: relative;
   display: inline-flex;
@@ -5686,22 +5691,30 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   flex: none;
 }
 
-/* Slider horizontal pegado al borde izquierdo del altavoz */
+/* Slider vertical arriba del altavoz */
 .v-vol {
   position: absolute;
-  top: 50%;
-  right: 100%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  height: 32px;
-  padding: 0 10px;
-  background: rgba(0, 0, 0, .85);
-  border-radius: 16px;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  width: 32px;
+  height: 84px;              /* 76px de píldora + 8px de puente */
+  padding: 0;
+  background: transparent;
   z-index: 4;
 }
+.v-vol::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 76px;
+  background: rgba(0, 0, 0, .85);
+  border-radius: 16px;
+}
 .v-vol .v-slider {
-  width: 64px;
+  position: absolute;
+  top: 38px; left: 50%;     /* centro de la píldora de 76px */
+  width: 56px;
   height: 16px;
   margin: 0;
   padding: 0;
@@ -5710,6 +5723,7 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 .v-vol .v-slider::-webkit-slider-runnable-track {
   height: 4px;
@@ -5784,13 +5798,14 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   border-radius: 0;
   object-fit: contain;
 }
-.b-video:fullscreen .v-bar { bottom: 0; }
+.b-video:fullscreen .v-bar { bottom: 0; border-radius: 0; }
 
 /* Marco reservado (vbox) - sin aspect-ratio en FF78 */
 .b-video.vbox {
   width: 360px;
   max-width: 100%;
-  overflow: hidden;
+  /* W131: igual que .b-video, sin recortar el slider vertical. */
+  overflow: visible;
   border-radius: 10px;
   background: #000;
 }
