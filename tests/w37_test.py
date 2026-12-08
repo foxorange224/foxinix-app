@@ -414,7 +414,6 @@ VOLBLOCK = """  const vwrap = document.querySelector('.msg[data-mid="«REAL»"] 
     out.vDlOld = !!vwrap.querySelector('.v-bar .v-btn[title="Descargar"]');
     const volWrap = vwrap.querySelector('.v-vol-wrap');
     const volBtn = vwrap.querySelector('.v-bar .v-vol-btn');
-    const fsBtn = vwrap.querySelector('.v-bar .v-fs');
     out.volBtn = !!volBtn;
     if (volBtn && volWrap) {
       volWrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
@@ -432,8 +431,6 @@ VOLBLOCK = """  const vwrap = document.querySelector('.msg[data-mid="«REAL»"] 
         out.volAbove = vpR.bottom <= btnR.top + 2.5;
         out.volCentered = Math.abs((vpR.x + vpR.width / 2) -
                                    (btnR.x + btnR.width / 2)) <= 1.5;
-        const fsR = fsBtn ? fsBtn.getBoundingClientRect() : null;
-        out.fsRight = !!(fsR && fsR.left >= btnR.right - 1);
       }
       const sl = vwrap.querySelector('.v-slider');
       const v = vwrap.querySelector('.b-vid');
@@ -922,8 +919,6 @@ def main():
         step("el slider es vertical y sale arriba del altavoz",
              ok and r.get("volVertical") is True and r.get("volAbove") is True
              and r.get("volCentered") is True, f"res={res!r}")
-        step("los botones de la barra quedan a la derecha",
-             ok and r.get("fsRight") is True, f"res={res!r}")
         step("la hora sigue visible con el volumen abierto",
              ok and r.get("timeGone") is False, f"res={res!r}")
         vol_val = r.get("volume")

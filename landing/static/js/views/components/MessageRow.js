@@ -1473,8 +1473,12 @@ export const MessageRow = {
             '</svg>' +
           '</button>' +
           '<div class="v-bar" @click.stop>' +
-            /* W131: hora y seek a la izquierda; los botones (volumen y
-               pantalla completa) agrupados a la derecha. */
+            '<button class="v-btn v-fs" type="button" ' +
+              ':title="vFs ? t(\'Salir de pantalla completa\') : t(\'Pantalla completa\')" ' +
+              '@click.stop="vFull"><svg class="ic ic-sm">' +
+              '<use :href="vFs ? \'#i-collapse\' : \'#i-expand\'"></use></svg></button>' +
+            /* W131: la hora se queda visible; el slider vertical sale
+               arriba del altavoz. */
             '<span class="v-time">{{ vCurTxt }} / {{ vDurTxt }}</span>' +
             '<span class="v-seek" @click.stop="vSeekTo"><i :style="{ width: vPct }"></i></span>' +
             '<span class="v-vol-wrap" @mouseenter="vVolOpen = true" @mouseleave="vVolOpen = false">' +
@@ -1489,10 +1493,6 @@ export const MessageRow = {
                 '<svg class="ic ic-sm"><use :href="vMuted ? \'#i-mute\' : \'#i-vol\'"></use></svg>' +
               '</button>' +
             '</span>' +
-            '<button class="v-btn v-fs" type="button" ' +
-              ':title="vFs ? t(\'Salir de pantalla completa\') : t(\'Pantalla completa\')" ' +
-              '@click.stop="vFull"><svg class="ic ic-sm">' +
-              '<use :href="vFs ? \'#i-collapse\' : \'#i-expand\'"></use></svg></button>' +
           '</div>' +
           /* W36c: hora y palomitas DENTRO del video (abajo a la derecha) */
           '<div class="b-meta v-meta">' +

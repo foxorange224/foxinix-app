@@ -2879,6 +2879,13 @@ html.wallimg .chat-pane.people-pane::after { content: none; }
 /* W22: solo el PRIMER botón empuja a la derecha; el siguiente queda
    pegado (antes los dos auto repartían el espacio y el ＋ flotaba). */
 .side-head > .icon-btn + .icon-btn { margin-left: 4px; }
+/* W132: en escritorio el primer botón VISIBLE del header es "Nuevo
+   chat"; .mobile-me está oculto pero seguía siendo el primer .icon-btn
+   y se llevaba el margin-left:auto, dejando ＋/contraer pegados al
+   logo. En móvil el título flexible ya empuja el grupo a la derecha. */
+@media (min-width: 761px) {
+  .side-head > .icon-btn.side-new { margin-left: auto; }
+}
 
 /* chat-head: .back está oculto en escritorio, así que el avatar va pegado
    al borde (su margen es 0 y back, cuando aparece, pone 10 de hueco);
@@ -5641,8 +5648,7 @@ body { font-size: calc(0.9375rem * var(--fs)); }
 .v-btn:hover { background: rgba(255,255,255,.35); }
 .v-btn:active { background: rgba(255,255,255,.25); }
 .v-btn .ic { width: 16px; height: 16px; }
-/* W131: los botones van a la derecha de la barra, después del seek. */
-.v-fs { margin-left: 8px; margin-right: 0; }
+.v-fs { margin-right: 8px; }
 
 /* Tiempo actual / duración */
 .v-time {

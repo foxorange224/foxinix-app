@@ -28,10 +28,9 @@ B. Maneja Firefox headless (BiDi via scripts/shot.py):
      oculto) y video con controles dentro (.v-center/.v-bar/.v-fs/.v-meta)
      que se ocultan a los 1 s reproduciendo (.vhide)
  11b. W131: volumen con slider vertical arriba del altavoz y clic =
-     mute/unmute; los botones de la barra (volumen y pantalla completa)
-     quedan a la derecha. El botón de pantalla completa ENTRA y SALE
-     (icono i-collapse) y el video llena la pantalla; al ocultarse los
-     controles no reaparece la ✕ de descarga (Vue no borra dl-done)
+     mute/unmute. El botón de pantalla completa ENTRA y SALE (icono
+     i-collapse) y el video llena la pantalla; al ocultarse los controles
+     no reaparece la ✕ de descarga (Vue no borra dl-done)
  12. favoritos en la UI: ★ del mensaje → pestaña GIFs con sección
      "Favoritos"; ★ de una miniatura de la biblioteca
 
@@ -419,7 +418,6 @@ JS_VOLFS = """(async () => {
   /* --- W131: volumen VERTICAL arriba del altavoz, clic = mute --- */
   const volWrap = vd.querySelector('.v-vol-wrap');
   const volBtn = vd.querySelector('.v-bar .v-vol-btn');
-  const fsBtn = vd.querySelector('.v-bar .v-fs');
   if (!volBtn || !volWrap) return 'FAIL: sin botón de volumen';
   volWrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
   await sleep(350);
@@ -430,8 +428,6 @@ JS_VOLFS = """(async () => {
   const slr = sl ? sl.getBoundingClientRect() : null;
   const vpR = vp.getBoundingClientRect();
   const btnR = volBtn.getBoundingClientRect();
-  const fsR = fsBtn ? fsBtn.getBoundingClientRect() : null;
-  const barEl = vd.querySelector('.v-bar');
   const vol = {
     visible: vcs.opacity === '1' && vcs.display !== 'none',
     vertical: !!(slr && slr.height >= 40 && slr.width <= 24),
@@ -440,8 +436,6 @@ JS_VOLFS = """(async () => {
     centered: Math.abs((vpR.x + vpR.width / 2) -
                        (btnR.x + btnR.width / 2)) <= 1.5,
     insideVideo: vpR.top >= vd.getBoundingClientRect().top - 1,
-    fsRight: !!(fsR && fsR.left >= btnR.right - 1),
-    fsLast: !!(fsBtn && barEl && barEl.lastElementChild === fsBtn),
   };
   if (sl) {
     sl.value = '0.4';
@@ -942,9 +936,6 @@ def main():
              and abs((vol.get("volume") or 0) - 0.4) < 0.03
              and vol.get("muted") is True and vol.get("unmuted") is True
              and vol.get("closed") is True, f"res={res!r}")
-        step("botones de la barra a la derecha (fullscreen tras volumen)",
-             ok and vol.get("fsRight") is True and vol.get("fsLast") is True,
-             f"res={res!r}")
         step("fullscreen: el botón ENTRA y SALE (alterna, i-collapse)",
              ok and r.get("hrefIn") == "#i-expand"
              and r.get("entered") is True and r.get("exited") is True

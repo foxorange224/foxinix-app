@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """W131: verificación real del reproductor de video (play centrado,
-volumen VERTICAL arriba del altavoz, botones a la derecha, mute real,
-hora visible)."""
+volumen VERTICAL arriba del altavoz, mute real, hora visible)."""
 import argparse
 import json
 import subprocess
@@ -94,17 +93,7 @@ JS = r"""(async () => {
   const fsBtn = vd.querySelector('.v-fs');
   out.volBtn = !!volBtn;
   out.fsBtn = !!fsBtn;
-  if (bar && volBtn && fsBtn) {
-    const barR0 = bar.getBoundingClientRect();
-    const volR0 = volBtn.getBoundingClientRect();
-    const fsR0 = fsBtn.getBoundingClientRect();
-    const seekR = vd.querySelector('.v-seek').getBoundingClientRect();
-    out.firstButtonIsVol = bar.querySelector('button') === volBtn;
-    out.fsAfterVol = fsR0.left >= volR0.right - 1;
-    out.fsIsLast = bar.lastElementChild === fsBtn;
-    out.fsNearRight = fsR0.right >= barR0.right - 20;
-    out.volAfterSeek = volR0.left >= seekR.right - 1;
-  }
+  out.fsFirst = !!(bar && fsBtn && bar.firstElementChild === fsBtn);
   if (wrap && volBtn && bar) {
     wrap.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false}));
     await sleep(250);
@@ -219,10 +208,7 @@ def main():
         "slider toca el altavoz (sin hueco de hover)": out.get("volNoGap") is True,
         "slider centrado sobre el altavoz": out.get("volCenteredX") is True,
         "slider dentro del video (sin recorte)": out.get("volInsideVideo") is True,
-        "primer botón de la barra = volumen (nada a la izquierda)": out.get("firstButtonIsVol") is True,
-        "pantalla completa a la derecha del volumen": out.get("fsAfterVol") is True,
-        "pantalla completa es el último botón": out.get("fsIsLast") is True,
-        "botones pegados al borde derecho": out.get("fsNearRight") is True,
+        "pantalla completa sigue al inicio de la barra": out.get("fsFirst") is True,
         "slider mueve volume (~0.4)": abs((out.get("volumeAfterSlider") or 0) - 0.4) < 0.03,
         "clic silencia": out.get("mutedAfterClick") is True,
         "icono cambia a mute": out.get("iconAfterMute") == "#i-mute",
