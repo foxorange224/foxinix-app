@@ -1,7 +1,7 @@
 # PROGRESO — Foxinix app nativa (NativeScript 9 + Vue) + web
 
 Última actualización: 2026-12-07
-Rama: `main` (W131: volumen vertical y botones a la derecha; W130: reproductor de video)
+Rama: `main` (W132: header del sidebar; W131: volumen vertical del video; W130: reproductor de video)
 
 ## Estado de los hits (W-números)
 
@@ -20,9 +20,9 @@ Rama: `main` (W131: volumen vertical y botones a la derecha; W130: reproductor d
 | W122 | Notas de voz mudas en Mypal: un flag persistente de “Ogg roto” hacía pedir WAV directamente y ese navegador puede no traer decodificador WAV. Ahora Ogg se prueba siempre, sin banderas persistentes; el error de cada elemento encadena Ogg → WAV → MP3 (probando MP3 aunque `canPlayType` diga que no) y, si todo falla, muestra un aviso claro sin repetir formatos | `c9b9398` | `tests/w122_audio_test.py` (6 PASS / 0 FAIL); `tests/w53_test.py` actualizado (6 PASS / 0 FAIL) | frontend servido directo; verificado en la app pública con la nota de voz 697 de `nsprobe` y `media.wave.enabled=false`: reproduce `audio/ogg`, 1,2 s, sin error |
 | W127 | Al borrar un mensaje con adjunto, se usa `media_mod.drop_media_if_unused()` dentro de `db.tx()` con regla única `media_in_use()` que incluye mensajes reenviados, avatar, banner, GIF favorito y biblioteca personal (user_assets). El sticker se conserva si otro usuario lo guardó | `676ae7b` | `tests/w127_asset_delete_test.py` 9/9 PASS | verificado localmente; pendiente de deploy |
 | W128 | `cleanup.prune_orphan_media()` incluye `user_assets` en la consulta de verificación de uso. La limpieza de huérfanos ya no borra archivos de la biblioteca personal de GIF/sticker | `676ae7b` | `tests/w128_cleanup_assets_test.py` 5/5 PASS | pendiente de deploy |
-| W130 | Reproductor de video: el slider de volumen se renderizaba invisible (`opacity:0` sin `v-vol-open`), el clic alternaba ese popup en vez de silenciar y el play/pausa central usaba un icono de línea descuadrado. Ahora el clic silencia/restaura de verdad, `volumechange` sincroniza volumen/mute con el `<video>`, la hora sigue visible y el play/pausa central usa un SVG sólido centrado | `f2ec4eb` | `tests/w131_video_player_test.py` (24 PASS / 0 FAIL, Firefox real; actualizado en W131) | verificado en el servidor local 8899 con un MP4 real de 320×180 |
-| W131 | Volumen del video VERTICAL arriba del altavoz: la píldora queda 8px por encima y el hueco es un puente transparente del contenedor (el hover no se pierde); `.b-video`/`.vbox` dejan de recortar. Los botones de la barra quedan a la derecha: hora+seek a la izquierda, volumen y pantalla completa a la derecha | `2e7070e` | `tests/w131_video_player_test.py` (24 PASS / 0 FAIL) | verificado en Firefox real contra 8899 con MP4 320×180; captura `/tmp/opencode/w131-1-player.png` |
-
+| W130 | Reproductor de video: el slider de volumen se renderizaba invisible (`opacity:0` sin `v-vol-open`), el clic alternaba ese popup en vez de silenciar y el play/pausa central usaba un icono de línea descuadrado. Ahora el clic silencia/restaura de verdad, `volumechange` sincroniza volumen/mute con el `<video>`, la hora sigue visible y el play/pausa central usa un SVG sólido centrado | `f2ec4eb` | `tests/w131_video_player_test.py` (17 PASS / 0 FAIL en W130; ampliado en W131) | verificado en el servidor local 8899 con un MP4 real de 320×180 |
+| W131 | Volumen del video VERTICAL arriba del altavoz: la píldora queda 8px por encima y el hueco es un puente transparente del contenedor (el hover no se pierde); `.b-video`/`.vbox` dejan de recortar. La barra conserva pantalla completa al inicio, hora+seek en medio y volumen a la derecha | `2e7070e` + `75625be` | `tests/w131_video_player_test.py` (21 PASS / 0 FAIL) | verificado en Firefox real contra 8899 con MP4 320×180; captura `/tmp/opencode/w131-1-player.png` |
+| W132 | Header del sidebar: en escritorio los botones ＋/contraer quedaban pegados al logo porque `.mobile-me` (oculto) era el primer `.icon-btn` y se llevaba `margin-left:auto`. Ahora `.side-new` empuja el grupo a la derecha; en móvil no cambia | `75625be` | `tests/w132_sidebar_head_test.py` (10 PASS / 0 FAIL) | verificado en Firefox real a 1366×768 y 800×600; capturas `/tmp/opencode/w132-ancho.png` y `/tmp/opencode/w132-estrecho.png` |
 | W123 | El fallo de `link-preview` se reportaba como CORS: el backend devolvía 502 por una web remota caída y Cloudflare reemplazaba la respuesta con su 502 sin ACAO. Los fallos esperados (remoto 4xx/5xx, timeout, error de red) ahora devuelven 422 JSON y conservan CORS; el 200 no cambia | `3af201e` | `tests/w35_test.py` (fallo remoto → 422) | backend desplegado; verificado en público: `https://chat.deepseek.com/` y `http://httpbin.org/delay/10` → 422 con `access-control-allow-origin: https://foxinix.qzz.io`; `https://example.com/` → 200 |
 
 ## Hallazgos frontend (W129+)
@@ -323,18 +323,40 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 - `.b-video` y `.b-video.vbox` pasan a `overflow: visible` para que el popup
   no se recorte; el `<video>` y la barra inferior redondean sus propias
   esquinas (`.v-bar` con `border-radius: 0 0 10px 10px`).
-- La barra agrupa los botones a la derecha: hora + seek a la izquierda y, a
-  la derecha, volumen y pantalla completa (antes fullscreen iba primero, a
-  la izquierda). El clic del altavoz sigue siendo mute/unmute real y la hora
-  sigue visible.
-- `tests/w131_video_player_test.py` (renombrado desde w130): 24 PASS / 0
+- La barra conserva el orden original: pantalla completa al inicio, hora +
+  seek en medio y volumen a la derecha. Al revisar las capturas del usuario
+  se confirmó que los “botones contra el logo” eran el header del sidebar
+  (W132), no la barra del video, así que se revirtió ese movimiento.
+- `tests/w131_video_player_test.py` (renombrado desde w130): 21 PASS / 0
   FAIL en Firefox real contra el servidor local 8899 con un MP4 de 320×180:
   slider vertical de 16×56, arriba del altavoz, centrado, sin recorte, con
-  puente de hover; fullscreen a la derecha del volumen y último de la barra;
-  volumen 0,4; mute con `#i-mute`; restauración a 0,4 con `#i-vol`; cierre
-  al `mouseleave`; hora visible.
+  puente de hover; fullscreen al inicio de la barra; volumen 0,4; mute con
+  `#i-mute`; restauración a 0,4 con `#i-vol`; cierre al `mouseleave`; hora
+  visible.
 - `tests/w37_test.py`: los pasos de players pasan (slider vertical, arriba
-  del altavoz, botones a la derecha). `tests/w36_test.py`: expectativas de
-  volumen actualizadas; sus fallos restantes son previos (vista Personas y
+  del altavoz, hora visible). `tests/w36_test.py`: expectativas de volumen
+  actualizadas; sus fallos restantes son previos (vista Personas y
   selectores GIF/adjuntos), no de W131.
-- Sincronizado con `server/web` (W125). Commit `2e7070e`.
+- Sincronizado con `server/web` (W125). Commits `2e7070e` y `75625be`.
+
+## W132 (2026-12-07)
+- En escritorio, el header del sidebar tenía el logo a la izquierda y los
+  botones ＋/contraer pegados a él. La causa: `.side-head > .icon-btn`
+  aplica `margin-left:auto` al PRIMER botón, pero `.mobile-me` (oculto en
+  escritorio con `display:none`) seguía siendo el primero del DOM y se
+  llevaba el empuje; el ＋ quedaba con el margen de 4px de la regla de
+  hermanos.
+- La regla nueva `@media (min-width: 761px) .side-head > .icon-btn.side-new
+  { margin-left: auto; }` hace que el ＋ sea el que empuje el grupo a la
+  derecha; contraer queda a su lado, a 9px del borde. En móvil no cambia
+  nada: el título flexible ya empuja el grupo.
+- No se toca la barra del video: pantalla completa vuelve al inicio de la
+  barra y el volumen sigue a la derecha (lo único pedido para el video era
+  el slider vertical).
+- `tests/w132_sidebar_head_test.py`: 10 PASS / 0 FAIL en Firefox real a
+  1366×768 y 800×600. Comprueba que el header ocupa el sidebar, que hay
+  más de 20px entre logo y ＋, que contraer va después del ＋ y a menos de
+  20px del borde derecho, y que ambos botones quedan dentro del sidebar.
+- Capturas: `/tmp/opencode/w132-ancho.png` y
+  `/tmp/opencode/w132-estrecho.png`. Sincronizado con `server/web` (W125).
+  Commit `75625be`.
