@@ -5584,12 +5584,10 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   box-shadow: 0 4px 12px rgba(0,0,0,.4);
 }
 .v-center .ic {
-  width: 16px; height: 16px;
-  /* Centrar visualmente el triángulo de play: el path SVG del triángulo
-     apunta a la derecha, por lo que su centro visual está ligeramente a
-     la izquierda del centro geométrico del SVG. Se compensa moviendo el
-     icono un pixel a la izquierda. */
-  transform: translateX(-1px);
+  /* W130: el play/pausa del centro usa un SVG sólido propio (18px) y
+     queda centrado por el flex del botón, sin desplazamientos a ojo. */
+  width: 18px; height: 18px;
+  display: block;
 }
 .v-center:hover {
   background: rgba(0, 0, 0, .85);
@@ -5670,68 +5668,71 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   transition: width .1s linear;
 }
 
-/* Contenedor del botón de volumen y slider: mantiene el hover para ambos */
+/* W130: contenedor del altavoz y su slider. El slider se abre a la
+   IZQUIERDA del botón, dentro de la barra: nada de popup vertical que el
+   overflow:hidden del marco recortaba. Al tocar el borde del botón no
+   hay hueco, así que el hover no se pierde al ir al slider. */
 .v-vol-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
-}
-
-/* Botón de volumen: clic = mute/unmute, hover = muestra slider vertical */
-.v-vol-btn {
-  width: 32px; height: 32px;
   margin-left: 10px;
   flex: none;
 }
 
-/* Slider de volumen vertical: aparece al hacer hover en el contenedor */
+/* Botón de volumen: clic = mute/unmute real */
+.v-vol-btn {
+  width: 32px; height: 32px;
+  flex: none;
+}
+
+/* Slider horizontal pegado al borde izquierdo del altavoz */
 .v-vol {
   position: absolute;
-  top: -100px; left: 50%;
+  top: 50%;
+  right: 100%;
+  transform: translateY(-50%);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  padding: 8px;
+  height: 32px;
+  padding: 0 10px;
   background: rgba(0, 0, 0, .85);
-  border-radius: 10px;
+  border-radius: 16px;
   z-index: 4;
-  transition: opacity .2s ease, transform .2s ease;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%) translateY(10px);
 }
-.v-vol.v-vol-open {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateX(-50%) translateY(0);
-}
-.v-vol-vt {
-  position: relative;
-  display: block;
-  width: 20px;
-  height: 80px;
-}
-.v-vol-vt .v-slider {
-  position: absolute;
-  top: 50%; left: 50%;
-  width: 80px;
-  height: 4px;
+.v-vol .v-slider {
+  width: 64px;
+  height: 16px;
   margin: 0;
-  transform: translate(-50%, -50%) rotate(-90deg);
-  background: rgba(255,255,255,.3);
-  border-radius: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
 }
-.v-vol-vt .v-slider::-webkit-slider-thumb {
+.v-vol .v-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255,255,255,.3);
+}
+.v-vol .v-slider::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: rgba(255,255,255,.3);
+}
+.v-vol .v-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 12px; height: 12px;
+  margin-top: -4px;
   border: 0;
   border-radius: 50%;
   background: #fff;
   cursor: pointer;
 }
-.v-vol-vt .v-slider::-moz-range-thumb {
+.v-vol .v-slider::-moz-range-thumb {
   -moz-appearance: none;
   appearance: none;
   width: 12px; height: 12px;

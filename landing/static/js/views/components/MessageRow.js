@@ -539,6 +539,8 @@ export const MessageRow = {
     const vCur = Vue.ref(0);
     const vDur = Vue.ref(0);
     const vMuted = Vue.ref(false);
+    const vVol = Vue.ref(1);
+    let vLastVol = 1;                /* W130: último volumen > 0, para restaurar al desilenciar */
     const vReady = Vue.ref(false);   /* video cargado y listo para reproducir */
     const vHide = Vue.ref(false);
     let vHideT = 0;
@@ -592,11 +594,21 @@ export const MessageRow = {
       el.currentTime = ratio * vDur.value;
       vPeek();
     };
+    /* W130: clic en el altavoz = mute/unmute real. Si el volumen estaba a
+       0, al desilenciar se recupera el último volumen audible. */
     const vMute = function () {
       const el = vEl.value;
       if (!el) return;
-      el.muted = !el.muted;
-      vMuted.value = el.muted;
+      if (el.muted || el.volume === 0) {
+        el.muted = false;
+        if (el.volume === 0) el.volume = vLastVol > 0 ? vLastVol : 1;
+      } else {
+        vLastVol = el.volume;
+        el.muted = true;
+      }
+      vVol.value = el.volume;
+      vMuted.value = !!(el.muted || el.volume === 0);
+      vPeek();
     };
     /* W43: el botón ALTERNA — si este video ya está en pantalla
        completa, el segundo clic SALE (antes pedir fullscreen estando
@@ -656,20 +668,26 @@ export const MessageRow = {
       vCur.value = 0;
       try { vEl.value.currentTime = 0; } catch (e) {}
     };
-    /* W37d: control de VOLUMEN con popup (slider) — al abrirlo la hora
-       se desvanece (transition) para no amontonar la barra. */
-    const vVol = Vue.ref(1);
+    /* W130: control de VOLUMEN. El slider horizontal vive dentro de la
+       barra (a la izquierda del altavoz): así no lo recorta el marco del
+       video ni hay hueco entre botón y slider. La hora ya no desaparece. */
     const vVolOpen = Vue.ref(false);
+    const vVolSync = function () {
+      const el = vEl.value;
+      if (!el) return;
+      vVol.value = el.volume;
+      vMuted.value = !!(el.muted || el.volume === 0);
+      if (el.volume > 0) vLastVol = el.volume;
+    };
     const vSetVol = function (e) {
       const el = vEl.value;
-      const v = Math.max(0, Math.min(1, parseFloat(e.target.value)));
+      const v = Math.max(0, Math.min(1, parseFloat(e.target.value) || 0));
       vVol.value = v;
+      if (v > 0) vLastVol = v;
       if (!el) return;
       el.volume = v;
-      if (v > 0 && el.muted) { el.muted = false; vMuted.value = false; }
-    };
-    const vToggleVol = function () {
-      vVolOpen.value = !vVolOpen.value;
+      if (v > 0 && el.muted) el.muted = false;
+      vVolSync();
       vPeek();
     };
     /* W37d: errores de decodificación/mime — "Este video tiene un error
@@ -1209,8 +1227,8 @@ export const MessageRow = {
       vEl, vWrapEl, vPlaying, vMuted, vHide, vCurTxt, vDurTxt, vPct,
       vPeek, toggleV, vSeekTo, vMute, vFull, vMeta, vTimeUpd, vFs,
       vPlayEv, vPauseEv, vEndEv, vClickCenter,
-      /* W37d: volumen con popup, error de mime y descarga del video */
-      vVol, vVolOpen, vSetVol, vToggleVol, vErr, vErrEv, vBox,
+      /* W130: volumen (slider + mute), error de mime y descarga del video */
+      vVol, vVolOpen, vSetVol, vVolSync, vErr, vErrEv, vBox,
       vReady,
       afEl, afPlaying, afRateV, afCurTxt, afDurTxt, afPct,
       afToggle, afSeek, afRate, afMeta, afTimeUpd, afPlayEv, afErrEv,
@@ -1445,33 +1463,33 @@ export const MessageRow = {
             ':data-mime="row.ref.media.mime" ' +
             'v-dl="mediaUrl(row.ref.media.url)" @loadedmetadata="vMeta" ' +
             '@timeupdate="vTimeUpd" @play="vPlayEv" @pause="vPauseEv" ' +
-            '@ended="vEndEv" @error="vErrEv"></video>' +
+            '@ended="vEndEv" @error="vErrEv" @volumechange="vVolSync"></video>' +
+          /* W130: triángulo/barras sólidos y centrados ópticamente (el
+             icono de línea del sprite quedaba escorado dentro del círculo). */
           '<button class="v-center" type="button" v-if="vReady" ' +
             ':title="vPlaying ? t(\'Pausar\') : t(\'Reproducir\')" @click.stop="toggleV">' +
-            '<svg class="ic"><use :href="vPlaying ? \'#i-pause\' : \'#i-play\'"></use></svg>' +
+            '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' +
+              '<path :d="vPlaying ? \'M6 5h4v14H6zM14 5h4v14h-4z\' : \'M8 5v14l11-7z\'"></path>' +
+            '</svg>' +
           '</button>' +
           '<div class="v-bar" @click.stop>' +
             '<button class="v-btn v-fs" type="button" ' +
               ':title="vFs ? t(\'Salir de pantalla completa\') : t(\'Pantalla completa\')" ' +
               '@click.stop="vFull"><svg class="ic ic-sm">' +
               '<use :href="vFs ? \'#i-collapse\' : \'#i-expand\'"></use></svg></button>' +
-            /* W37d: al abrir el control de VOLUMEN la hora se desvanece */
-            '<transition name="fade">' +
-            '<span class="v-time" v-if="!vVolOpen">{{ vCurTxt }} / {{ vDurTxt }}</span>' +
-            '</transition>' +
+            /* W130: la hora se queda visible; el slider de volumen sale a
+               la izquierda del altavoz, dentro de la propia barra. */
+            '<span class="v-time">{{ vCurTxt }} / {{ vDurTxt }}</span>' +
             '<span class="v-seek" @click.stop="vSeekTo"><i :style="{ width: vPct }"></i></span>' +
             '<span class="v-vol-wrap" @mouseenter="vVolOpen = true" @mouseleave="vVolOpen = false">' +
+              '<span class="v-vol" v-if="vVolOpen">' +
+                '<input class="v-slider" type="range" min="0" max="1" step="0.05" ' +
+                  ':value="vVol" aria-label="Volumen" @input="vSetVol">' +
+              '</span>' +
               '<button class="v-btn v-vol-btn" type="button" ' +
-                ':title="vMuted ? t(\'Activar sonido\') : t(\'Silenciar\')" @click.stop="vToggleVol">' +
+                ':title="vMuted ? t(\'Activar sonido\') : t(\'Silenciar\')" @click.stop="vMute">' +
                 '<svg class="ic ic-sm"><use :href="vMuted ? \'#i-mute\' : \'#i-vol\'"></use></svg>' +
               '</button>' +
-              '<span class="v-vol" v-if="vVolOpen">' +
-                '<span class="v-vol-vt">' +
-                  '<input class="v-slider" type="range" min="0" max="1" step="0.05" ' +
-                    ':value="vVol" aria-label="Volumen" @input="vSetVol">' +
-                  '</span>' +
-                '</span>' +
-              '</span>' +
             '</span>' +
           '</div>' +
           /* W36c: hora y palomitas DENTRO del video (abajo a la derecha) */

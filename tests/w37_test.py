@@ -26,8 +26,8 @@ vía scripts/shot.py) con la sesión de A.
  14. buscador como MODAL con autofocus.
  15. menús contextuales con iconos (lista y mensaje).
  16. players: velocidad de la nota de voz (1×→1,5×), descarga del
-     audio adjunto, popup de volumen del video (la hora se desvanece,
-     el slider mueve volume) y botón de descarga del video.
+     audio adjunto, volumen del video (slider horizontal al pasar el
+     ratón, clic = mute, la hora sigue visible) y botón de descarga.
  17. video con MIME roto → bloque de error con i-alert.
  18. mención "@everyone" mostrada localizada ("@todos" en es,
      "@everyone" en en).
@@ -412,21 +412,28 @@ VOLBLOCK = """  const vwrap = document.querySelector('.msg[data-mid="«REAL»"] 
     out.vBar = !!vwrap.querySelector('.v-bar');
     out.vDl = !!vwrap.closest('.msg').querySelector('.b-dl-state');
     out.vDlOld = !!vwrap.querySelector('.v-bar .v-btn[title="Descargar"]');
-    const volBtn = vwrap.querySelector('.v-bar .v-btn[title="Volumen"]');
+    const volWrap = vwrap.querySelector('.v-vol-wrap');
+    const volBtn = vwrap.querySelector('.v-bar .v-vol-btn');
     out.volBtn = !!volBtn;
-    if (volBtn) {
-      volBtn.click();
+    if (volBtn && volWrap) {
+      volWrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
       await sleep(450);
       out.volOpen = !!vwrap.querySelector('.v-vol');
       out.slider = !!vwrap.querySelector('.v-vol .v-slider');
       out.timeGone = !vwrap.querySelector('.v-time');
       const sl = vwrap.querySelector('.v-slider');
-      if (sl) {
+      const v = vwrap.querySelector('.b-vid');
+      if (sl && v) {
         sl.value = '0.4';
         sl.dispatchEvent(new Event('input', { bubbles: true }));
         await sleep(150);
-        const v = vwrap.querySelector('.b-vid');
-        out.volume = v ? v.volume : null;
+        out.volume = v.volume;
+        volBtn.click();
+        await sleep(150);
+        out.muted = v.muted;
+        volBtn.click();
+        await sleep(150);
+        out.unmuted = !v.muted;
       }
     }
   }"""
@@ -799,15 +806,15 @@ def main():
     # ============ sesión de A en el navegador =====================
     # Limpia una sesión vieja (usuario ya borrado por otra suite): el
     # bootstrap la borraría DESPUÉS de inyectar y pisaría la nueva.
-    shot(a.base + "/", SHOTS / "w37-0-prep.png",
+    shot(a.base + "/app", SHOTS / "w37-0-prep.png",
          js="localStorage.removeItem('fm.session'); 'limpia'", wait=200)
-    ok, res, log = shot(a.base + "/", SHOTS / "w37-0-injectar.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w37-0-injectar.png",
                         js=sess_js(A))
     step("sesión inyectada", ok and res == "sesión inyectada", log[-300:])
 
     # ============ 12. título sólo con pestaña oculta ==============
     print("→ paso12 título del documento")
-    ok, res, log = shot(a.base + "/", SHOTS / "w37-1-titulo.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w37-1-titulo.png",
                         js=js(JS_TITLE, DM=str(dm), BT=B["access"],
                               UID=tag))
     r = {}
@@ -827,7 +834,7 @@ def main():
     bws2 = WSq(a.base, B["access"])
     bws2.start()
     bws2.ready.wait(8)
-    ok, res, log = shot(a.base + "/", SHOTS / "w37-2-seen.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w37-2-seen.png",
                         js=js(JS_SEEN, BU=BU))
     ev = bws2.wait_type("read", 10)
     step("abrir el chat confirma el visto aunque la pestaña esté oculta",
@@ -839,7 +846,7 @@ def main():
 
     # ============ 14. buscador como modal =========================
     print("→ paso14 buscador de mensajes como modal")
-    ok, res, log = shot(a.base + "/", SHOTS / "w37-3-buscar.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w37-3-buscar.png",
                         js=js(JS_SEARCH, BU=BU))
     r = {}
     try:
@@ -852,7 +859,7 @@ def main():
 
     # ============ 15. menús contextuales con iconos ===============
     print("→ paso15 menús con iconos")
-    ok, res, log = shot(a.base + "/", SHOTS / "w37-4-menus.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w37-4-menus.png",
                         js=js(JS_CTX, BU=BU))
     r = {}
     try:
@@ -870,7 +877,7 @@ def main():
     # ============ 16/17. players ================================
     print("→ paso16/17 players (voz/audio/video)")
     vol = VOLBLOCK if (mp4ok and real_id) else ""
-    ok, res, log = shot(a.base + "/", SHOTS / "w37-5-players.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w37-5-players.png",
                         js=js(JS_PLAYERS, BU=BU, FAKE=str(mf["id"]),
                               REAL=str(real_id or 0), VOLBLOCK=vol))
     r = {}
@@ -895,14 +902,17 @@ def main():
         step("el video válido tiene barra y sin botones de descarga incrustados",
              ok and r.get("vBar") is True and r.get("vDl") is False and
              r.get("vDlOld") is False, f"res={res!r}")
-        step("el popup de volumen abre con su slider",
+        step("el slider de volumen abre al pasar el ratón",
              ok and r.get("volBtn") is True and r.get("volOpen") is True
              and r.get("slider") is True, f"res={res!r}")
-        step("al abrir el volumen la HORA se desvanece",
-             ok and r.get("timeGone") is True, f"res={res!r}")
+        step("la hora sigue visible con el volumen abierto",
+             ok and r.get("timeGone") is False, f"res={res!r}")
         vol_val = r.get("volume")
         step("el slider mueve el volume del video (~0.4)",
              ok and vol_val is not None and 0.35 <= vol_val <= 0.45,
+             f"res={res!r}")
+        step("el altavoz silencia y restaura el sonido",
+             ok and r.get("muted") is True and r.get("unmuted") is True,
              f"res={res!r}")
     step("el video con MIME roto muestra el aviso de error",
          ok and (r.get("vErrTxt") or "").find("Este video tiene un error") >= 0
@@ -910,7 +920,7 @@ def main():
 
     # ============ 18. mención localizada ==========================
     print("→ paso18 mención @everyone localizada")
-    ok, res, log = shot(a.base + "/", SHOTS / "w37-6-mencion.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w37-6-mencion.png",
                         js=js(JS_MENTION, GT=GT, GRP=str(grp), AID=str(AID),
                               BID=str(BID), AU=AU, BU=BU,
                               MIDM=str(m_men["id"])))
@@ -926,7 +936,7 @@ def main():
 
     # ============ 19. en la UI (enviar/responder/editar) ==========
     print("→ paso19 UI: enviar, citar y editar")
-    ok, res, log = shot(a.base + "/", SHOTS / "w37-7-ui.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w37-7-ui.png",
                         js=js(JS_UI, BU=BU, DM=str(dm)))
     r = {}
     try:

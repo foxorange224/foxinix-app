@@ -27,10 +27,10 @@ B. Maneja Firefox headless (BiDi via scripts/shot.py):
  11. reproductores propios: audio adjunto con player (.au-btn + <audio>
      oculto) y video con controles dentro (.v-center/.v-bar/.v-fs/.v-meta)
      que se ocultan a los 1 s reproduciendo (.vhide)
- 11b. W43: volumen en pop-up VERTICAL por encima del botón; el botón
-     de pantalla completa ENTRA y SALE (icono i-collapse) y el video
-     llena la pantalla; al ocultarse los controles no reaparece la ✕
-     de descarga (Vue no borra dl-done)
+ 11b. W130: volumen con slider horizontal dentro de la barra y clic =
+     mute/unmute; el botón de pantalla completa ENTRA y SALE (icono
+     i-collapse) y el video llena la pantalla; al ocultarse los controles
+     no reaparece la ✕ de descarga (Vue no borra dl-done)
  12. favoritos en la UI: ★ del mensaje → pestaña GIFs con sección
      "Favoritos"; ★ de una miniatura de la biblioteca
 
@@ -415,28 +415,40 @@ JS_VOLFS = """(async () => {
   }
   vd.style.pointerEvents = 'auto';
 
-  /* --- volumen: pop-up VERTICAL por encima del botón --- */
-  const volBtn = vd.querySelector('.v-bar button[title="Volumen"]');
-  if (!volBtn) return 'FAIL: sin botón de volumen';
-  volBtn.click();
+  /* --- W130: volumen horizontal dentro de la barra, clic = mute --- */
+  const volWrap = vd.querySelector('.v-vol-wrap');
+  const volBtn = vd.querySelector('.v-bar .v-vol-btn');
+  if (!volBtn || !volWrap) return 'FAIL: sin botón de volumen';
+  volWrap.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
   await sleep(350);
   const vp = await wait('.v-vol', 3000);
-  if (!vp) return 'FAIL: sin popup de volumen';
+  if (!vp) return 'FAIL: sin slider de volumen';
   const vcs = getComputedStyle(vp);
   const sl = vp.querySelector('.v-slider');
-  const vt = vp.querySelector('.v-vol-vt');
   const slr = sl ? sl.getBoundingClientRect() : null;
-  const vtr = vt ? vt.getBoundingClientRect() : null;
   const barR = vd.querySelector('.v-bar').getBoundingClientRect();
   const vpR = vp.getBoundingClientRect();
+  const btnR = volBtn.getBoundingClientRect();
   const vol = {
-    col: vcs.flexDirection === 'column',
-    vert: !!(slr && slr.height >= 50 && slr.width <= 20),
-    narrow: !!(vtr && vtr.width <= 24),
-    above: vpR.bottom <= barR.top + 4,
+    visible: vcs.opacity === '1' && vcs.display !== 'none',
+    horizontal: !!(slr && slr.width >= 50 && slr.height <= 20),
+    leftOfBtn: vpR.right <= btnR.left + 1.5,
+    insideBar: vpR.top >= barR.top - 1 && vpR.bottom <= barR.bottom + 1,
   };
-  const closeBtn = vd.querySelector('.v-bar button[title="Cerrar volumen"]');
-  if (closeBtn) { closeBtn.click(); await sleep(350); }
+  if (sl) {
+    sl.value = '0.4';
+    sl.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(250);
+    vol.volume = v.volume;
+  }
+  volBtn.click();
+  await sleep(250);
+  vol.muted = v.muted;
+  volBtn.click();
+  await sleep(250);
+  vol.unmuted = !v.muted && Math.abs(v.volume - 0.4) < 0.03;
+  volWrap.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+  await sleep(300);
   vol.closed = !document.querySelector('.v-vol');
 
   /* --- pantalla completa: el botón ENTRA y SALE. En headless FF el
@@ -759,20 +771,20 @@ def main():
     # W65: limpiar SW/caché y cualquier sesión anterior ANTES de inyectar.
     # Si queda la sesión de otro lote (usuario ya borrado), el arranque
     # puede recibir un 401 tardío y borrar la sesión recién inyectada.
-    shot(a.base + "/", SHOTS / "w36-0-prep.png",
+    shot(a.base + "/app", SHOTS / "w36-0-prep.png",
          js="(async()=>{try{const rs=await navigator.serviceWorker"
             ".getRegistrations();for(const r of rs)await r.unregister();}"
             "catch(e){};try{const ks=await caches.keys();for(const k of ks)"
             "await caches.delete(k);}catch(e){};"
             "localStorage.removeItem('fm.session');return 'ok';})()",
          wait=350)
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-0-injectar.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-0-injectar.png",
                         js=sess_js(A))
     step("sesión inyectada", ok and res == "sesión inyectada", log[-300:])
 
     # ============ 4. desconectado en el pie ===========================
     print("→ paso4 estado Desconectado")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-1-status.png", js=js_t(JS_STATUS))
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-1-status.png", js=js_t(JS_STATUS))
     r = {}
     try:
         r = json.loads(res)
@@ -785,7 +797,7 @@ def main():
 
     # ============ 5. dot doble en el modal de perfil ==================
     print("→ paso5 pelotica doble en Tu perfil")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-2-meprof.png", js=js_t(JS_MEPROF))
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-2-meprof.png", js=js_t(JS_MEPROF))
     r = {}
     try:
         r = json.loads(res)
@@ -797,7 +809,7 @@ def main():
 
     # ============ 6. i-userplus en el chat-head =======================
     print("→ paso6 icono añadir miembros")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-3-head.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-3-head.png",
                         js=js_t(JS_GHEAD, GT=GT))
     r = {}
     try:
@@ -809,7 +821,7 @@ def main():
 
     # ============ 7. toggle del menú de la lista ======================
     print("→ paso7 toggle de menú")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-4-ctx.png", js=js_t(JS_CTX))
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-4-ctx.png", js=js_t(JS_CTX))
     r = {}
     try:
         r = json.loads(res)
@@ -820,7 +832,7 @@ def main():
 
     # ============ 8. panel fijo + pageflip + stickers ================
     print("→ paso8 panel del compositor")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-5-panel.png", js=js_t(JS_PANEL, BU=BU))
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-5-panel.png", js=js_t(JS_PANEL, BU=BU))
     r = {}
     try:
         r = json.loads(res)
@@ -837,7 +849,7 @@ def main():
 
     # ============ 9. menú admin + modal de fijados ====================
     print("→ paso9 admin-delete en UI + fijados")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-6-admenu.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-6-admenu.png",
                         js=js_t(JS_ADMENU, GT=GT, BM=fijado_txt(tag)))
     r = {}
     try:
@@ -847,7 +859,7 @@ def main():
     step("menú de mensaje ajeno incluye 'Eliminar mensaje' (owner)",
          ok and "Eliminar mensaje" in (r.get("texts") or []), f"res={res!r}")
 
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-7-pins.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-7-pins.png",
                         js=js_t(JS_PINS, GT=GT))
     r = {}
     try:
@@ -863,7 +875,7 @@ def main():
 
     # ============ 10. burbuja GIF transparente ========================
     print("→ paso10 GIF dentro del mensaje")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-8-gifbub.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-8-gifbub.png",
                         js=js_t(JS_GIFBUB, BU=BU))
     r = {}
     try:
@@ -883,7 +895,7 @@ def main():
 
     # ============ 11. reproductores propios ===========================
     print("→ paso11 reproductores propios")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-9-players.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-9-players.png",
                         js=js_t(JS_PLAYERS, BU=BU), timeout=200)
     r = {}
     try:
@@ -905,9 +917,9 @@ def main():
              ok and v.get("hide") is True and v.get("peek") is False,
              f"res={res!r}")
 
-        # ============ 11b. W43: volumen vertical + fullscreen ======
-        print("→ paso11b volumen vertical + pantalla completa (W43)")
-        ok, res, log = shot(a.base + "/", SHOTS / "w36-9b-fs.png",
+        # ============ 11b. W130: volumen horizontal + fullscreen ======
+        print("→ paso11b volumen horizontal + pantalla completa (W130)")
+        ok, res, log = shot(a.base + "/app", SHOTS / "w36-9b-fs.png",
                             js=js_t(JS_VOLFS, BU=BU), timeout=200)
         r = {}
         try:
@@ -915,9 +927,12 @@ def main():
         except Exception:
             pass
         vol = r.get("vol") or {}
-        step("volumen: pop-up vertical por encima del botón (no en la barra)",
-             ok and vol.get("col") and vol.get("vert") and vol.get("narrow")
-             and vol.get("above") and vol.get("closed"), f"res={res!r}")
+        step("volumen: slider horizontal dentro de la barra, mute real",
+             ok and vol.get("visible") and vol.get("horizontal")
+             and vol.get("leftOfBtn") and vol.get("insideBar")
+             and abs((vol.get("volume") or 0) - 0.4) < 0.03
+             and vol.get("muted") is True and vol.get("unmuted") is True
+             and vol.get("closed") is True, f"res={res!r}")
         step("fullscreen: el botón ENTRA y SALE (alterna, i-collapse)",
              ok and r.get("hrefIn") == "#i-expand"
              and r.get("entered") is True and r.get("exited") is True
@@ -932,7 +947,7 @@ def main():
 
     # ============ 12. favoritos en la UI ==============================
     print("→ paso12 favoritos en la UI")
-    ok, res, log = shot(a.base + "/", SHOTS / "w36-10-favs.png",
+    ok, res, log = shot(a.base + "/app", SHOTS / "w36-10-favs.png",
                         js=js_t(JS_FAVS, BU=BU,
                                 LIBGIFMID=str(libgif_msg["id"])))
     r = {}
