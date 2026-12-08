@@ -1,7 +1,7 @@
 # PROGRESO — Foxinix app nativa (NativeScript 9 + Vue) + web
 
 Última actualización: 2026-12-07
-Rama: `main` (W132: header del sidebar; W131: volumen vertical del video; W130: reproductor de video)
+Rama: `main` (W133: hover continuo del volumen; W132: header del sidebar; W131: volumen vertical del video; W130: reproductor de video)
 
 ## Estado de los hits (W-números)
 
@@ -21,8 +21,9 @@ Rama: `main` (W132: header del sidebar; W131: volumen vertical del video; W130: 
 | W127 | Al borrar un mensaje con adjunto, se usa `media_mod.drop_media_if_unused()` dentro de `db.tx()` con regla única `media_in_use()` que incluye mensajes reenviados, avatar, banner, GIF favorito y biblioteca personal (user_assets). El sticker se conserva si otro usuario lo guardó | `676ae7b` | `tests/w127_asset_delete_test.py` 9/9 PASS | verificado localmente; pendiente de deploy |
 | W128 | `cleanup.prune_orphan_media()` incluye `user_assets` en la consulta de verificación de uso. La limpieza de huérfanos ya no borra archivos de la biblioteca personal de GIF/sticker | `676ae7b` | `tests/w128_cleanup_assets_test.py` 5/5 PASS | pendiente de deploy |
 | W130 | Reproductor de video: el slider de volumen se renderizaba invisible (`opacity:0` sin `v-vol-open`), el clic alternaba ese popup en vez de silenciar y el play/pausa central usaba un icono de línea descuadrado. Ahora el clic silencia/restaura de verdad, `volumechange` sincroniza volumen/mute con el `<video>`, la hora sigue visible y el play/pausa central usa un SVG sólido centrado | `f2ec4eb` | `tests/w131_video_player_test.py` (17 PASS / 0 FAIL en W130; ampliado en W131) | verificado en el servidor local 8899 con un MP4 real de 320×180 |
-| W131 | Volumen del video VERTICAL arriba del altavoz: la píldora queda 8px por encima y el hueco es un puente transparente del contenedor (el hover no se pierde); `.b-video`/`.vbox` dejan de recortar. La barra conserva pantalla completa al inicio, hora+seek en medio y volumen a la derecha | `2e7070e` + `75625be` | `tests/w131_video_player_test.py` (21 PASS / 0 FAIL) | verificado en Firefox real contra 8899 con MP4 320×180; captura `/tmp/opencode/w131-1-player.png` |
+| W131 | Volumen del video VERTICAL arriba del altavoz: la píldora queda 8px por encima y el hueco es un puente transparente del contenedor (el hover no se pierde); `.b-video`/`.vbox` dejan de recortar. La barra conserva pantalla completa al inicio, hora+seek en medio y volumen a la derecha | `2e7070e` + `75625be` | `tests/w131_video_player_test.py` (22 PASS / 0 FAIL) | verificado en Firefox real contra 8899 con MP4 320×180; captura `/tmp/opencode/w131-1-player.png` |
 | W132 | Header del sidebar: en escritorio los botones ＋/contraer quedaban pegados al logo porque `.mobile-me` (oculto) era el primer `.icon-btn` y se llevaba `margin-left:auto`. Ahora `.side-new` empuja el grupo a la derecha; en móvil no cambia | `75625be` | `tests/w132_sidebar_head_test.py` (10 PASS / 0 FAIL) | verificado en Firefox real a 1366×768 y 800×600; capturas `/tmp/opencode/w132-ancho.png` y `/tmp/opencode/w132-estrecho.png` |
+| W133 | El popup de volumen se cerraba al subir el cursor: la hora interior del video (`.v-meta`, invisible) estaba en `z-index:3`, por encima de `.v-bar` y capturaba el puntero, disparando `mouseleave`. Ahora `.v-meta` queda en `z-index:2` y con `pointer-events:none`; el trayecto altavoz → slider es continuo | `717a30e` | `tests/w131_video_player_test.py` (22 PASS / 0 FAIL, con comprobación de hitbox continuo) | reproducido y verificado con movimiento real del ratón en Firefox (altavoz y=277 → slider y=215; no se cierra hasta salir por arriba del popup) |
 | W123 | El fallo de `link-preview` se reportaba como CORS: el backend devolvía 502 por una web remota caída y Cloudflare reemplazaba la respuesta con su 502 sin ACAO. Los fallos esperados (remoto 4xx/5xx, timeout, error de red) ahora devuelven 422 JSON y conservan CORS; el 200 no cambia | `3af201e` | `tests/w35_test.py` (fallo remoto → 422) | backend desplegado; verificado en público: `https://chat.deepseek.com/` y `http://httpbin.org/delay/10` → 422 con `access-control-allow-origin: https://foxinix.qzz.io`; `https://example.com/` → 200 |
 
 ## Hallazgos frontend (W129+)
@@ -327,12 +328,12 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
   seek en medio y volumen a la derecha. Al revisar las capturas del usuario
   se confirmó que los “botones contra el logo” eran el header del sidebar
   (W132), no la barra del video, así que se revirtió ese movimiento.
-- `tests/w131_video_player_test.py` (renombrado desde w130): 21 PASS / 0
+- `tests/w131_video_player_test.py` (renombrado desde w130): 22 PASS / 0
   FAIL en Firefox real contra el servidor local 8899 con un MP4 de 320×180:
   slider vertical de 16×56, arriba del altavoz, centrado, sin recorte, con
-  puente de hover; fullscreen al inicio de la barra; volumen 0,4; mute con
-  `#i-mute`; restauración a 0,4 con `#i-vol`; cierre al `mouseleave`; hora
-  visible.
+  puente de hover y hitbox continuo hasta el botón; fullscreen al inicio de
+  la barra; volumen 0,4; mute con `#i-mute`; restauración a 0,4 con
+  `#i-vol`; cierre al `mouseleave`; hora visible.
 - `tests/w37_test.py`: los pasos de players pasan (slider vertical, arriba
   del altavoz, hora visible). `tests/w36_test.py`: expectativas de volumen
   actualizadas; sus fallos restantes son previos (vista Personas y
@@ -360,3 +361,23 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
 - Capturas: `/tmp/opencode/w132-ancho.png` y
   `/tmp/opencode/w132-estrecho.png`. Sincronizado con `server/web` (W125).
   Commit `75625be`.
+
+## W133 (2026-12-07)
+- El popup de volumen se cerraba al mover el cursor hacia arriba. No era un
+  hueco en la hitbox: la hora interior del video (`.v-meta`, siempre con
+  `opacity:0`) estaba en `z-index:3`, el mismo que `.v-bar` pero después en
+  el DOM, y tapaba la parte baja del popup. Al pasar por ahí, el puntero
+  entraba en `.v-meta`, se disparaba `mouseleave` en `.v-vol-wrap` y el
+  popup desaparecía.
+- `.v-meta` pasa a `z-index:2` (debajo de `.v-bar`) y a
+  `pointer-events:none`, porque es solo informativa. Así el trayecto
+  altavoz → slider queda dentro del mismo wrap de hover.
+- Reproducido con movimiento real del ratón en Firefox: antes, a `y=251`
+  el `elementFromPoint` devolvía `.b-time` y el popup se cerraba; después,
+  todo el trayecto hasta la parte superior del slider devuelve `.v-vol` o
+  `.v-slider`, y solo se cierra al salir por encima del popup (`y=173`).
+- `tests/w131_video_player_test.py`: nueva comprobación de hitbox continuo
+  (muestrea `elementFromPoint` cada 2px entre el altavoz y el slider y
+  exige que todos los elementos pertenezcan a `.v-vol-wrap`). 22 PASS / 0
+  FAIL.
+- Sincronizado con `server/web` (W125). Commit `717a30e`.
