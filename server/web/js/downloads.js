@@ -305,6 +305,17 @@ export function downloadKey(url) {
   return i < 0 ? s : s.slice(0, i);
 }
 
+/* W134: la identidad real de una descarga es la RUTA /media/... La misma
+   media se sirve por el CDN o por la API y la firma cambia en cada
+   respuesta. Antes el visor de texto guardaba con la URL de la API y el
+   menú/la descarga automática buscaban la del CDN: al recargar no la
+   reconocían y la volvían a bajar. */
+export function downloadIdentity(urlOrKey) {
+  const key = downloadKey(urlOrKey);
+  const i = key.indexOf('/media/');
+  return i >= 0 ? key.slice(i) : key;
+}
+
 function cacheOpen() {
   if (typeof caches === 'undefined') return Promise.resolve(null);
   return caches.open(dlCacheName()).catch(function () { return null; });
@@ -363,9 +374,37 @@ export async function saveDownload(url, name, blob, kind, auto) {
   return meta;
 }
 
+/* W134: devuelve la clave con la que REALMENTE está guardada la media.
+   Si la URL pedida no está, busca otra entrada con la misma ruta /media/
+   (p. ej. guardada antes con la URL de la API y pedida ahora al CDN). */
+async function resolveDownloadKey(urlOrKey) {
+  const key = downloadKey(urlOrKey);
+  if (!key) return '';
+  const c = await cacheOpen();
+  if (c) {
+    try { if (await c.match(key)) return key; } catch (e) {}
+  }
+  const id = downloadIdentity(key);
+  /* Las claves que no son de /media/ (blob:, perfiles…) se buscan tal
+     cual. Las de /media/ pueden estar guardadas como URL completa o
+     como ruta: hay que mirar la ficha para encontrar la clave real. */
+  if (id.indexOf('/media/') !== 0) return key;
+  let list = [];
+  try { list = await idbAll(); } catch (e) { return key; }
+  for (let i = 0; i < list.length; i++) {
+    const k = list[i].key;
+    if (k !== key && downloadIdentity(k) === id) {
+      if (c) {
+        try { if (await c.match(k)) return k; } catch (e) {}
+      }
+    }
+  }
+  return key;
+}
+
 /* Busca los bytes por URL o por clave. */
 export async function getDownloadBlob(urlOrKey) {
-  const key = downloadKey(urlOrKey);
+  const key = await resolveDownloadKey(urlOrKey);
   if (!key) return null;
   const c = await cacheOpen();
   if (!c) return null;
@@ -378,7 +417,7 @@ export async function getDownloadBlob(urlOrKey) {
 }
 
 export async function downloadMeta(urlOrKey) {
-  const key = downloadKey(urlOrKey);
+  const key = await resolveDownloadKey(urlOrKey);
   if (!key) return null;
   try {
     const meta = await idbGet(key);
@@ -417,7 +456,7 @@ export async function listDownloads() {
 }
 
 export async function deleteDownload(urlOrKey) {
-  const key = downloadKey(urlOrKey);
+  const key = await resolveDownloadKey(urlOrKey);
   if (!key) return false;
   const c = await cacheOpen();
   if (c) { try { await c.delete(key); } catch (e) {} }
@@ -458,7 +497,10 @@ export async function openAppDownload(urlOrKey) {
     mime: mime,
     size: blob.size,
     kind: kind,
-    key: downloadKey(urlOrKey),
+    /* W134: la clave REAL de la entrada (puede estar guardada con otro
+       origen para la misma ruta /media/). "Guardar en el dispositivo"
+       usa esta clave. */
+    key: (meta && meta.key) || downloadKey(urlOrKey),
   };
   return true;
 }

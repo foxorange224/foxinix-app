@@ -24,7 +24,7 @@ import { startCall, joinGroupCall, acceptCall, rejectCall, hangupCall,
 import {
   listDownloads, saveDownloadToDevice, deleteDownload, clearDownloads,
   openAppDownload,
-  DL_TYPES, autoDlPrefs, setAutoDl, downloadKey,
+  DL_TYPES, autoDlPrefs, setAutoDl, downloadKey, downloadIdentity,
 } from '../downloads.js';
 import {
   bootPermissions, ensurePermission, reviewPermissions,
@@ -174,12 +174,13 @@ export const ChatShell = {
       textViewerSize.value = size || 0;
       textViewerLang.value = '';
       textViewerOpen.value = true;
-      /* Cargar el contenido del archivo.
-         W: la URL puede venir del CDN (sin credenciales CORS), así que
-         se reescribe a la API base para que el servidor responda con
-         los headers CORS correctos. */
-      const apiUrl = url.replace(/^https:\/\/cdn\./i, 'https://api.');
-      textViewerUrl.value = apiUrl;
+      /* W134: la DESCARGA usa la URL original (CDN), la misma clave que
+         el menú del mensaje y la descarga automática. Antes se guardaba
+         con la URL de la API; al recargar no se reconocía y se volvía a
+         bajar. El fetch del contenido sí reescribe a la API por CORS. */
+      textViewerUrl.value = orig || url;
+      const apiUrl = String(url || orig || '')
+        .replace(/^https:\/\/cdn\./i, 'https://api.');
       try {
         const res = await fetch(apiUrl, { credentials: 'include' });
         if (res.ok) {
@@ -2154,7 +2155,10 @@ export const ChatShell = {
       if (m.media && m.media.url) {
         const dlUrl = mediaUrl(m.media.url, true);
         const dlKey = downloadKey(dlUrl);
-        const dlSaved = !!(dlKey && store.dlSaved[dlKey]);
+        /* W134: la descarga se identifica por la ruta /media/...; así
+           una entrada guardada con la URL de la API también cuenta. */
+        const dlId = downloadIdentity(dlKey);
+        const dlSaved = !!(dlId && store.dlSaved[dlId]);
         items.push({
           label: dlSaved ? 'Abrir archivo descargado' : 'Descargar archivo',
           icon: dlSaved ? 'i-check' : 'i-download',

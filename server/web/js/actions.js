@@ -25,7 +25,8 @@ import { DomAdapter } from './platform/dom.js';
 import { ImageAdapter } from './platform/images.js';
 import { HttpClient } from './platform/net.js';
 import {
-  autoDownload, dlCategory, listDownloads, hooks as dlHooks,
+  autoDownload, dlCategory, listDownloads, downloadIdentity,
+  hooks as dlHooks,
 } from './downloads.js';
 
 /* W58: las descargas guardadas en los datos de la app se reflejan en la
@@ -34,7 +35,10 @@ export function hydrateDownloads() {
   return listDownloads().then(function (list) {
     const map = {};
     for (let i = 0; i < list.length; i++) {
-      map[list[i].key] = list[i].size || 0;
+      /* W134: la identidad es la RUTA /media/..., no el origen: una
+         descarga vieja guardada con la URL de la API debe reconocerse
+         aunque el menú pregunte por la del CDN. */
+      map[downloadIdentity(list[i].key)] = list[i].size || 0;
     }
     store.dlSaved = map;
     store.dlRev++;
@@ -43,8 +47,9 @@ export function hydrateDownloads() {
 
 dlHooks.onSaved = function (meta) {
   if (!meta || !meta.key) return;
-  if (store.dlSaved[meta.key] == null) {
-    store.dlSaved[meta.key] = meta.size || 0;
+  const id = downloadIdentity(meta.key);
+  if (store.dlSaved[id] == null) {
+    store.dlSaved[id] = meta.size || 0;
   }
   store.dlRev++;
 };
