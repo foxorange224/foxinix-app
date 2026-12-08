@@ -5773,7 +5773,12 @@ body { font-size: calc(0.9375rem * var(--fs)); }
   background: rgba(0, 0, 0, .65);
   color: #fff;
   font-size: 0.75rem;
-  z-index: 3;
+  /* W133: la hora interior es informativa y está por encima del video;
+     si captura el puntero, al subir del altavoz al slider dispara el
+     mouseleave y el popup desaparece. Queda debajo de .v-bar y no
+     intercepta el ratón. */
+  z-index: 2;
+  pointer-events: none;
   opacity: 0;
   transition: opacity .2s ease;
 }

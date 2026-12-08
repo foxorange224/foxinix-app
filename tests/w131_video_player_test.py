@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """W131: verificación real del reproductor de video (play centrado,
-volumen VERTICAL arriba del altavoz, mute real, hora visible)."""
+volumen VERTICAL arriba del altavoz, hitbox continuo, mute real, hora
+visible). W133 añade la comprobación del trayecto altavoz → slider."""
 import argparse
 import json
 import subprocess
@@ -114,6 +115,20 @@ JS = r"""(async () => {
                                   (br2.x + br2.width / 2)) <= 1.5;
       out.volInsideVideo = vr.top >= vdRect.top - 1 &&
                            vr.bottom <= vdRect.bottom + 1;
+      /* W133: el trayecto altavoz → slider no puede tener ningún
+         elemento ajeno al wrap encima (la hora interior .v-meta lo
+         capturaba y disparaba mouseleave al subir). */
+      const hitX = br2.x + br2.width / 2;
+      let hitGap = null;
+      for (let yy = Math.ceil(br2.top); yy >= Math.floor(vr.top); yy -= 2) {
+        const el = document.elementFromPoint(hitX, yy);
+        if (!el || !wrap.contains(el)) {
+          hitGap = {y: yy, el: el ? (el.className || el.tagName) : null};
+          break;
+        }
+      }
+      out.hitboxContinuo = !hitGap;
+      out.hitboxGap = hitGap;
       const sl = vp.querySelector('.v-slider');
       out.slider = !!sl;
       if (sl) {
@@ -208,6 +223,7 @@ def main():
         "slider toca el altavoz (sin hueco de hover)": out.get("volNoGap") is True,
         "slider centrado sobre el altavoz": out.get("volCenteredX") is True,
         "slider dentro del video (sin recorte)": out.get("volInsideVideo") is True,
+        "hitbox continuo del altavoz al slider": out.get("hitboxContinuo") is True,
         "pantalla completa sigue al inicio de la barra": out.get("fsFirst") is True,
         "slider mueve volume (~0.4)": abs((out.get("volumeAfterSlider") or 0) - 0.4) < 0.03,
         "clic silencia": out.get("mutedAfterClick") is True,
