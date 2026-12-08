@@ -1,7 +1,7 @@
 # PROGRESO — Foxinix app nativa (NativeScript 9 + Vue) + web
 
-Última actualización: 2026-12-06
-Rama: `main` (W127/W128: media deletion and cleanup; W123: link-preview 422 con CORS)
+Última actualización: 2026-12-07
+Rama: `main` (W130: reproductor de video; W127/W128: media deletion and cleanup)
 
 ## Estado de los hits (W-números)
 
@@ -20,6 +20,7 @@ Rama: `main` (W127/W128: media deletion and cleanup; W123: link-preview 422 con 
 | W122 | Notas de voz mudas en Mypal: un flag persistente de “Ogg roto” hacía pedir WAV directamente y ese navegador puede no traer decodificador WAV. Ahora Ogg se prueba siempre, sin banderas persistentes; el error de cada elemento encadena Ogg → WAV → MP3 (probando MP3 aunque `canPlayType` diga que no) y, si todo falla, muestra un aviso claro sin repetir formatos | `c9b9398` | `tests/w122_audio_test.py` (6 PASS / 0 FAIL); `tests/w53_test.py` actualizado (6 PASS / 0 FAIL) | frontend servido directo; verificado en la app pública con la nota de voz 697 de `nsprobe` y `media.wave.enabled=false`: reproduce `audio/ogg`, 1,2 s, sin error |
 | W127 | Al borrar un mensaje con adjunto, se usa `media_mod.drop_media_if_unused()` dentro de `db.tx()` con regla única `media_in_use()` que incluye mensajes reenviados, avatar, banner, GIF favorito y biblioteca personal (user_assets). El sticker se conserva si otro usuario lo guardó | `676ae7b` | `tests/w127_asset_delete_test.py` 9/9 PASS | verificado localmente; pendiente de deploy |
 | W128 | `cleanup.prune_orphan_media()` incluye `user_assets` en la consulta de verificación de uso. La limpieza de huérfanos ya no borra archivos de la biblioteca personal de GIF/sticker | `676ae7b` | `tests/w128_cleanup_assets_test.py` 5/5 PASS | pendiente de deploy |
+| W130 | Reproductor de video: el slider de volumen se renderizaba invisible (`opacity:0` sin la clase `v-vol-open`), el clic alternaba ese popup en vez de silenciar y el popup vertical quedaba recortado por `overflow:hidden`. Ahora el slider es horizontal dentro de la barra (izquierda del altavoz), el clic silencia/restaura de verdad, la hora sigue visible y el play/pausa central usa un SVG sólido centrado | `f2ec4eb` | `tests/w130_video_player_test.py` (17 PASS / 0 FAIL, Firefox real) | verificado en el servidor local 8899 con un MP4 real de 320×180 |
 
 | W123 | El fallo de `link-preview` se reportaba como CORS: el backend devolvía 502 por una web remota caída y Cloudflare reemplazaba la respuesta con su 502 sin ACAO. Los fallos esperados (remoto 4xx/5xx, timeout, error de red) ahora devuelven 422 JSON y conservan CORS; el 200 no cambia | `3af201e` | `tests/w35_test.py` (fallo remoto → 422) | backend desplegado; verificado en público: `https://chat.deepseek.com/` y `http://httpbin.org/delay/10` → 422 con `access-control-allow-origin: https://foxinix.qzz.io`; `https://example.com/` → 200 |
 
@@ -287,3 +288,26 @@ Pendientes de hitos: **W112 (llamadas WebRTC)**. (W113 no existe en el plan.)
   `https://chat.deepseek.com/` → 422; `http://httpbin.org/delay/10` →
   422; ambos con `access-control-allow-origin`; `https://example.com/`
   → 200 con tarjeta.
+
+## W130 (2026-12-07)
+- El slider de volumen del video no se veía nunca: el template lo montaba con
+  `v-if="vVolOpen"`, pero el CSS lo dejaba en `opacity:0; pointer-events:none`
+  hasta recibir `.v-vol-open`, clase que no se añadía en ningún sitio.
+- El clic del altavoz llamaba a `vToggleVol`, que alternaba ese popup
+  invisible; `vMute` (el mute real) existía pero no estaba conectado.
+- El popup vertical (`top:-100px`) quedaba recortado por el `overflow:hidden`
+  de `.b-video` y el hueco entre botón y slider disparaba `mouseleave`.
+- Ahora el slider es horizontal, vive dentro de `.v-bar` y se abre pegado a la
+  izquierda del altavoz: sin recortes, sin hueco y sin depender de un popup
+  flotante. El clic silencia/desilencia de verdad y `volumechange` mantiene
+  sincronizados `vVol`/`vMuted` con el `<video>`; la hora ya no se desvanece.
+- El play/pausa central usa un SVG sólido propio (`M8 5v14l11-7z`) centrado
+  por el flex del botón; se quitó el `translateX()` que compensaba a ojo el
+  icono de línea del sprite.
+- `tests/w36_test.py` y `tests/w37_test.py`: actualizados a la nueva UX y a
+  `/app`. `tests/w130_video_player_test.py` (nuevo): 17 PASS / 0 FAIL en
+  Firefox real contra el servidor local 8899, con un MP4 real de 320×180:
+  play visible y centrado (dx 1,125 px, dy 0), slider horizontal dentro de la
+  barra (84×32), volumen 0,4, mute con `#i-mute`, restauración a 0,4 con
+  `#i-vol`, cierre al `mouseleave` y hora visible.
+- Sincronizado con `server/web` (W125).
